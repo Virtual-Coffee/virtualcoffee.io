@@ -834,11 +834,14 @@ export async function joinThroughPartner(
 						// The email stays: it is how the row was found.
 						name: input.name || promoting.name,
 						pronouns: input.pronouns || promoting.pronouns,
+						githubUsername: input.githubUsername || promoting.githubUsername,
 						journey: input.journey || promoting.journey,
 						codeInterests: input.codeInterests || promoting.codeInterests,
 						virtualCoffee: input.virtualCoffee || promoting.virtualCoffee,
 					})
 					.where(eq(membershipApplication.id, promoting.id));
+				// The Claim Link that produced this row is now complete, as approve() does.
+				if (promoting.inviteId) await completeInvite(promoting.inviteId, tx);
 				await recordEvent(
 					applicationSubject(applicationId),
 					{

@@ -1097,6 +1097,39 @@ describe('joinThroughPartner', () => {
 		});
 	});
 
+	test('promoting keeps the new GitHub username and completes the Invite that produced the row', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 1 });
+		const grace = await insertUser({
+			role: 'volunteer',
+			slackUserId: 'U_GRACE',
+		});
+		const { id: inviteId } = await insertInvite({
+			inviterSlackUserId: 'U_GRACE',
+			inviterUserId: grace.id,
+			status: 'accepted',
+		});
+		const { id } = await insertApplication({
+			email: ada.email,
+			status: 'waitlisted',
+			githubUsername: 'old-handle',
+			inviteId,
+		});
+
+		await joinThroughPartner(
+			{ ...ada, githubUsername: 'new-handle' },
+			stsd.code,
+		);
+
+		await expect(applicationRow(id)).resolves.toMatchObject({
+			status: 'member',
+			githubUsername: 'new-handle',
+		});
+		await expect(inviteRow(inviteId)).resolves.toMatchObject({
+			status: 'completed',
+		});
+	});
+
 	test('older open applications for the email are closed, not left in the queue', async () => {
 		sendEmail.mockResolvedValue(SENT);
 		const stsd = await insertPartner({ grant: 1 });
