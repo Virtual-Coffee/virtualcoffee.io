@@ -8,11 +8,14 @@ import {
 	invite,
 	inviteToken,
 	membershipApplication,
+	partner,
+	partnerQuotaLedger,
 	pendingGrant,
 	user,
 	volunteer,
 	volunteerEvent,
 	volunteerInviteLedger,
+	type PartnerQuotaMovement,
 	type VolunteerLedgerReason,
 } from '@/db';
 import { hashClaimToken } from '@/lib/volunteers/invites';
@@ -334,4 +337,35 @@ export async function failWrites(
 
 export function failLedgerInserts(reason: VolunteerLedgerReason) {
 	return failInserts('volunteer_invite_ledger', `new.reason = '${reason}'`);
+}
+
+/** A Partner with an optional `grant` row; the code is unique per row. */
+export async function insertPartner(
+	fields: Partial<typeof partner.$inferInsert> & { grant?: number } = {},
+) {
+	const n = next();
+	const { grant, ...rest } = fields;
+	const [row] = await db()
+		.insert(partner)
+		.values({
+			name: `Partner ${n}`,
+			program: 'OSWeave',
+			code: `partner-code-${n}`,
+			...given(rest),
+		})
+		.returning({ id: partner.id, code: partner.code });
+	if (grant) {
+		await db()
+			.insert(partnerQuotaLedger)
+			.values({ partnerId: row.id, delta: grant, reason: 'grant' });
+	}
+	return row;
+}
+
+/** A raw Partner ledger row, for seeding movements and for CHECK tests. */
+export async function partnerLedgerRow(
+	fields: Pick<PartnerQuotaMovement, 'partnerId' | 'delta' | 'reason'> &
+		Partial<typeof partnerQuotaLedger.$inferInsert>,
+) {
+	await db().insert(partnerQuotaLedger).values(fields);
 }

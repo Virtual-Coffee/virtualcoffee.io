@@ -51,6 +51,14 @@ export const EVENT_LABELS: Record<
 		sentence: 'Invite not marked completed',
 		badge: 'Invite not completed',
 	},
+	partner_joined: {
+		sentence: 'Joined through a Partner Link',
+		badge: 'Joined via Partner',
+	},
+	partner_promoted: {
+		sentence: 'Promoted to Member through a Partner Link',
+		badge: 'Promoted via Partner',
+	},
 	flagged_as_spam: {
 		sentence: 'Flagged as suspected spam',
 		badge: 'Suspected spam',
