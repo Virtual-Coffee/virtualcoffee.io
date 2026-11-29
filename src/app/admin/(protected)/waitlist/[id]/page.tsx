@@ -148,7 +148,8 @@ export default async function ApplicationDetailPage({
 						</dd>
 						{/* Separate from Referrer below: that is free text the applicant
 						 * typed, this is the Volunteer who spent an Invite on them. */}
-						{application.source === 'volunteer_invite' && (
+						{/* By Invite, not source: a promoted row's source is the Partner. */}
+						{application.inviteId && (
 							<>
 								<dt className="col-sm-4">Invited by</dt>
 								<dd className="col-sm-8">

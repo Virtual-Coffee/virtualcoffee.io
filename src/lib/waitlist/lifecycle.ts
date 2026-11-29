@@ -791,6 +791,33 @@ export async function joinThroughPartner(
 				PROMOTABLE_STATUSES.includes(row.status),
 			);
 
+			// Older open duplicates would sit in the queue beside the new Member;
+			// close them as `withdrawn`, the lifecycle's closed-by-us status.
+			// A `declined` one is already closed.
+			for (const stale of existing) {
+				if (
+					stale.id === promoting?.id ||
+					!PROMOTABLE_STATUSES.includes(stale.status) ||
+					stale.status === 'declined'
+				) {
+					continue;
+				}
+				await tx
+					.update(membershipApplication)
+					.set({ status: 'withdrawn', closedAt: now })
+					.where(eq(membershipApplication.id, stale.id));
+				await recordEvent(
+					applicationSubject(stale.id),
+					{
+						type: 'withdrawn',
+						fromStatus: stale.status,
+						toStatus: 'withdrawn',
+						body: `Closed: the applicant joined through the ${held.name} Partner Link on another application`,
+					},
+					tx,
+				);
+			}
+
 			let applicationId: string;
 			if (promoting) {
 				applicationId = promoting.id;

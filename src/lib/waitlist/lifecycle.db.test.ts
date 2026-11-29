@@ -1097,6 +1097,43 @@ describe('joinThroughPartner', () => {
 		});
 	});
 
+	test('older open applications for the email are closed, not left in the queue', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 1 });
+		const older = await insertApplication({
+			email: ada.email,
+			status: 'waitlisted',
+			submittedAt: new Date('2026-01-01'),
+		});
+		const declined = await insertApplication({
+			email: ada.email,
+			status: 'declined',
+			closedAt: new Date('2026-01-02'),
+			submittedAt: new Date('2026-01-02'),
+		});
+		const newest = await insertApplication({
+			email: ada.email,
+			status: 'coffee_invited',
+			submittedAt: new Date('2026-02-01'),
+		});
+
+		await joinThroughPartner(ada, stsd.code);
+
+		await expect(applicationRow(newest.id)).resolves.toMatchObject({
+			status: 'member',
+		});
+		await expect(applicationRow(older.id)).resolves.toMatchObject({
+			status: 'withdrawn',
+			closedAt: expect.any(Date),
+		});
+		await expect(applicationRow(declined.id)).resolves.toMatchObject({
+			status: 'declined',
+		});
+		await expect(applicationEvents(older.id)).resolves.toEqual([
+			expect.objectContaining({ type: 'withdrawn' }),
+		]);
+	});
+
 	test.each(['withdrawn', 'lapsed'] as const)(
 		'a %s application is left alone and a new member application is written',
 		async (status) => {
