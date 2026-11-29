@@ -32,6 +32,19 @@ export async function activePartnerCount(): Promise<number> {
 	return countRows(partner, isNull(partner.disabledAt));
 }
 
+/** Remaining quota summed across every Partner whose link is switched on. */
+export async function activePartnerRemaining(): Promise<number> {
+	const [row] = await db()
+		.select({
+			total: sql<string | null>`sum(${partnerQuotaLedger.delta})`,
+		})
+		.from(partnerQuotaLedger)
+		.innerJoin(partner, eq(partner.id, partnerQuotaLedger.partnerId))
+		.where(isNull(partner.disabledAt));
+
+	return Number(row?.total ?? 0);
+}
+
 /** Remaining quota: `SUM(delta)`, 0 for a Partner with no rows yet. */
 export async function partnerBalance(
 	partnerId: string,

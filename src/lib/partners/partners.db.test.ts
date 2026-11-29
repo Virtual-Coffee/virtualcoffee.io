@@ -13,6 +13,7 @@ import {
 
 import {
 	activePartnerCount,
+	activePartnerRemaining,
 	adjustQuota,
 	createPartner,
 	listPartners,
@@ -221,6 +222,15 @@ describe('setDisabled and partnerForCode', () => {
 			active: true,
 		});
 		expect(await activePartnerCount()).toBe(1);
+	});
+
+	test('sums remaining quota across active Partners only', async () => {
+		await insertPartner({ grant: 5 });
+		const b = await insertPartner({ grant: 3 });
+		await insertPartner({ grant: 7, disabledAt: new Date() });
+		await adjustQuota(b.id, -1, 'Spent elsewhere', null);
+
+		expect(await activePartnerRemaining()).toBe(7);
 	});
 
 	test('an exhausted Partner is inactive but still resolves', async () => {
