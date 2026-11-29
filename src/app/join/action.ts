@@ -7,8 +7,16 @@ import { applicationPath } from '@/lib/admin/links';
 import { notifyAndRecord } from '@/lib/history/eventLog';
 import { reportHandled } from '@/lib/monitoring/reportHandled';
 import { applicationSubject, statusCounts } from '@/lib/waitlist/applications';
-import { submit, type Submitted } from '@/lib/waitlist/lifecycle';
-import { applicationSubmittedMessage, notifySlack } from '@/lib/slack/notify';
+import {
+	joinThroughPartner,
+	submit,
+	type Submitted,
+} from '@/lib/waitlist/lifecycle';
+import {
+	applicationSubmittedMessage,
+	notifySlack,
+	partnerMemberJoinedMessage,
+} from '@/lib/slack/notify';
 import { agree, email, name } from '@/util/forms/fields';
 import { intake, savingFailed } from '@/util/forms/intake';
 import {
@@ -21,6 +29,7 @@ import type { FormState } from '@/util/forms/types';
 import { siteUrl } from '@/util/url.server';
 
 const THANKS = '/join/thank-you';
+const PARTNER_WELCOME = '/join/partner/thank-you';
 
 const schema = z.object({
 	name: name(),
@@ -40,6 +49,12 @@ export async function submitMembershipApplication(
 ): Promise<FormState> {
 	const parsed = intake(formData, { schema, thanks: THANKS });
 	if (!parsed.ok) return parsed.state;
+
+	// A Partner Link wins over a Claim Link if a URL somehow carries both: the
+	// Partner is the stronger route in (docs/adr/0021) and the Claim Link stays
+	// unspent for its owner.
+	const partnerCode = formValue(formData, 'partner');
+	if (partnerCode) return joinThroughPartnerLink(parsed.data, partnerCode);
 
 	let outcome: Exclude<Submitted, { kind: 'duplicate' }>;
 
@@ -107,6 +122,53 @@ export async function submitMembershipApplication(
 	);
 
 	redirect(THANKS);
+}
+
+/**
+ * The partner path: the applicant is a member when this returns, so the
+ * result is a page, not a thank-you for the Waitlist. `inactive` goes back to
+ * `/join?partner=`, which renders the same "no longer active" message a stale
+ * link gets, with nothing saved. Announced after the write, as above.
+ */
+async function joinThroughPartnerLink(
+	data: z.infer<typeof schema>,
+	code: string,
+): Promise<FormState> {
+	let joined: Awaited<ReturnType<typeof joinThroughPartner>>;
+	try {
+		joined = await joinThroughPartner(data, code);
+	} catch (error) {
+		console.error('Partner join failed to save', error);
+		reportHandled(error, { area: 'join' });
+		return formError(savingFailed('application'));
+	}
+
+	if (joined.kind === 'already_member') {
+		return invalidFields({
+			email:
+				'You’re already a member of Virtual Coffee, so there’s nothing to do here. If you can’t get into Slack, email hello@virtualcoffee.io.',
+		});
+	}
+	if (joined.kind === 'inactive') {
+		redirect(`/join?partner=${encodeURIComponent(code)}`);
+	}
+
+	await notifyAndRecord(
+		applicationSubject(joined.applicationId),
+		{ channel: 'slack', what: 'Slack notified of a Partner member joining' },
+		async () =>
+			notifySlack(
+				'membership',
+				partnerMemberJoinedMessage({
+					name: data.name,
+					email: data.email,
+					partnerName: joined.partner.name,
+					adminUrl: `${siteUrl()}${applicationPath(joined.applicationId)}`,
+				}),
+			),
+	);
+
+	redirect(PARTNER_WELCOME);
 }
 
 /**

@@ -15,11 +15,14 @@ import { submitMembershipApplication } from './action';
 export function JoinForm({
 	spamToken,
 	claimToken,
+	partnerCode,
 	defaultName,
 	defaultEmail,
 }: {
 	spamToken: string;
 	claimToken?: string;
+	/** A Partner Link's code: rides along hidden and drops "How did you hear about us?". */
+	partnerCode?: string;
 	defaultName?: string;
 	defaultEmail?: string;
 }) {
@@ -30,6 +33,9 @@ export function JoinForm({
 	return (
 		<form {...formProps} noValidate>
 			{claimToken && <input type="hidden" name="invite" value={claimToken} />}
+			{partnerCode && (
+				<input type="hidden" name="partner" value={partnerCode} />
+			)}
 			{errorContent}
 
 			<fieldset>
@@ -75,12 +81,14 @@ export function JoinForm({
 					these.
 				</p>
 
-				<TextArea
-					id="joinHeard"
-					name="howDidYouHear"
-					label="How did you hear about us?"
-					error={fieldError('howDidYouHear')}
-				/>
+				{!partnerCode && (
+					<TextArea
+						id="joinHeard"
+						name="howDidYouHear"
+						label="How did you hear about us?"
+						error={fieldError('howDidYouHear')}
+					/>
+				)}
 				<TextArea
 					id="joinJourney"
 					name="journey"
