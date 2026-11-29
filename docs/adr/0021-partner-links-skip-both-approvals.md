@@ -33,7 +33,9 @@ person.
 
 An existing `waitlisted`, `coffee_invited`, `declined` or `suspected_spam`
 application for the same email is promoted and spends a slot; a `withdrawn` or
-`lapsed` one is left as history and a new application is written. A Partner's
+`lapsed` one is left as history and a new application is written. Only the
+newest promotable row is promoted; older open rows for the email are closed
+as `withdrawn` so they leave the queue. A Partner's
 vouching outranks an earlier Decline. An email that is already a `member`
 spends nothing.
 

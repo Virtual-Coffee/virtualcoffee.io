@@ -35,9 +35,8 @@ export type LifecycleAction =
  * refuses anything else, and the action panel offers exactly these. `lapsed`
  * is terminal and only the import writes it; no action enters it, and nothing
  * but the /join heuristic enters `suspected_spam`. A Partner Link is not an
- * action on an existing row but a way in: `joinThroughPartner` makes a
- * `member` from any status but `member` itself (docs/adr/0021), so it has no
- * entry here.
+ * action on an existing row but a way in (`joinThroughPartner`,
+ * docs/adr/0021), so it has no entry here.
  */
 export const ACTIONS_FROM: Record<
 	ApplicationStatus,
