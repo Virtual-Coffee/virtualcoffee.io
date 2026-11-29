@@ -1,0 +1,260 @@
+'use client';
+
+import { useState } from 'react';
+
+import { ActionDialog } from '@/components/ActionDialog';
+import { useAction } from '@/util/forms/useAction';
+import {
+	adjustPartnerQuota,
+	createPartner,
+	resendWelcome,
+	rotatePartnerLink,
+	setPartnerDisabled,
+} from './actions';
+
+/** The Partner Link with a button that puts it on the clipboard. */
+export function CopyLink({ url }: { url: string }) {
+	const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+	return (
+		<span className="d-inline-flex align-items-center gap-2">
+			<code className="small text-break">{url}</code>
+			<button
+				type="button"
+				className="btn btn-sm btn-outline-secondary"
+				onClick={async () => {
+					try {
+						await navigator.clipboard.writeText(url);
+						setState('copied');
+					} catch {
+						// Insecure context or a denied permission: the text is on the page.
+						setState('failed');
+					}
+					setTimeout(() => setState('idle'), 2000);
+				}}
+			>
+				{state === 'copied'
+					? 'Copied'
+					: state === 'failed'
+						? 'Copy failed'
+						: 'Copy'}
+			</button>
+		</span>
+	);
+}
+
+export function CreatePartnerForm() {
+	const { run, pending, feedback } = useAction();
+	const [name, setName] = useState('');
+	const [program, setProgram] = useState('');
+	const [grant, setGrant] = useState('10');
+	const parsedGrant = Number(grant.trim());
+	const validGrant =
+		grant.trim() !== '' && Number.isInteger(parsedGrant) && parsedGrant >= 1;
+
+	return (
+		<div className="card">
+			<div className="card-body">
+				<h2 className="h6 text-body-secondary">Create partner</h2>
+				<form
+					onSubmit={(event) => {
+						event.preventDefault();
+						run(() => createPartner(name, program, parsedGrant), {
+							onSuccess: () => {
+								setName('');
+								setProgram('');
+							},
+						});
+					}}
+				>
+					<div className="mb-3">
+						<label className="form-label" htmlFor="partner-name">
+							Name
+						</label>
+						<input
+							id="partner-name"
+							className="form-control"
+							value={name}
+							disabled={pending}
+							onChange={(event) => setName(event.target.value)}
+						/>
+					</div>
+					<div className="mb-3">
+						<label className="form-label" htmlFor="partner-program">
+							Program
+						</label>
+						<input
+							id="partner-program"
+							className="form-control"
+							value={program}
+							disabled={pending}
+							onChange={(event) => setProgram(event.target.value)}
+						/>
+					</div>
+					<div className="mb-3">
+						<label className="form-label" htmlFor="partner-grant">
+							Initial grant
+						</label>
+						<input
+							id="partner-grant"
+							type="number"
+							min={1}
+							step={1}
+							className="form-control"
+							value={grant}
+							disabled={pending}
+							onChange={(event) => setGrant(event.target.value)}
+						/>
+						<div className="form-text">
+							How many people can join through the link.
+						</div>
+					</div>
+					<button
+						type="submit"
+						className="btn btn-primary"
+						disabled={pending || !name.trim() || !program.trim() || !validGrant}
+					>
+						{pending ? 'Creating…' : 'Create partner'}
+					</button>
+					{feedback}
+				</form>
+			</div>
+		</div>
+	);
+}
+
+export function RotateLinkButton({
+	partnerId,
+	name,
+}: {
+	partnerId: string;
+	name: string;
+}) {
+	return (
+		<ActionDialog
+			className="btn btn-sm btn-outline-secondary"
+			label="Rotate link"
+			title={`Rotate ${name}’s link?`}
+			confirmLabel="Rotate"
+			pendingLabel="Rotating…"
+			danger
+			action={() => rotatePartnerLink(partnerId)}
+		>
+			<p className="mb-0">
+				This makes a new link and stops the current one working at once. Anyone
+				holding the old link will see it as no longer active.
+			</p>
+		</ActionDialog>
+	);
+}
+
+export function DisabledToggle({
+	partnerId,
+	name,
+	disabled,
+}: {
+	partnerId: string;
+	name: string;
+	disabled: boolean;
+}) {
+	return (
+		<ActionDialog
+			className={`btn btn-sm ${
+				disabled ? 'btn-outline-primary' : 'btn-outline-secondary'
+			}`}
+			label={disabled ? 'Enable' : 'Disable'}
+			title={disabled ? `Enable ${name}’s link?` : `Disable ${name}’s link?`}
+			action={() => setPartnerDisabled(partnerId, !disabled)}
+		>
+			<p className="mb-0">
+				{disabled
+					? 'The link takes applications again, up to the quota left.'
+					: 'The link stops taking applications. The code and the quota are kept.'}
+			</p>
+		</ActionDialog>
+	);
+}
+
+export function AdjustQuotaForm({ partnerId }: { partnerId: string }) {
+	const { run, pending, feedback } = useAction();
+	const [delta, setDelta] = useState('1');
+	const parsedDelta = Number(delta.trim());
+	const validDelta =
+		delta.trim() !== '' && Number.isInteger(parsedDelta) && parsedDelta !== 0;
+	const [reason, setReason] = useState('');
+
+	return (
+		<form
+			onSubmit={(event) => {
+				event.preventDefault();
+				run(() => adjustPartnerQuota(partnerId, parsedDelta, reason), {
+					onSuccess: () => setReason(''),
+				});
+			}}
+		>
+			<div className="row g-2 align-items-end">
+				<div className="col-4">
+					<label className="form-label small" htmlFor="quota-delta">
+						Members
+					</label>
+					<input
+						id="quota-delta"
+						type="number"
+						step={1}
+						className="form-control form-control-sm"
+						value={delta}
+						onChange={(event) => setDelta(event.target.value)}
+					/>
+				</div>
+				<div className="col-8">
+					<label className="form-label small" htmlFor="quota-reason">
+						Why
+					</label>
+					<input
+						id="quota-reason"
+						className="form-control form-control-sm"
+						value={reason}
+						onChange={(event) => setReason(event.target.value)}
+						placeholder="Second cohort"
+					/>
+				</div>
+			</div>
+			<button
+				type="submit"
+				className="btn btn-sm btn-outline-primary mt-2"
+				disabled={pending || !reason.trim() || !validDelta}
+			>
+				{pending ? 'Saving…' : 'Adjust quota'}
+			</button>
+			<div className="form-text">
+				A negative number takes quota away. This is recorded in the ledger.
+			</div>
+			{feedback}
+		</form>
+	);
+}
+
+export function ResendWelcomeButton({
+	partnerId,
+	applicationId,
+	email,
+}: {
+	partnerId: string;
+	applicationId: string;
+	email: string;
+}) {
+	return (
+		<ActionDialog
+			className="btn btn-sm btn-outline-secondary"
+			label="Resend welcome"
+			title={`Resend the welcome to ${email}?`}
+			confirmLabel="Resend"
+			pendingLabel="Sending…"
+			action={() => resendWelcome(partnerId, applicationId)}
+		>
+			<p className="mb-0">
+				This sends a new Slack invite and stops the previous link working.
+			</p>
+		</ActionDialog>
+	);
+}
