@@ -303,10 +303,12 @@ export async function recordOutcome<S extends Subject>(
 		} as EventInput<S>);
 		return true;
 	} catch (error) {
-		console.error(
-			`Could not record the ${input.channel} outcome for ${subject.kind} ${subject.id}`,
+		console.error('Could not record an outcome', {
+			channel: input.channel,
+			kind: subject.kind,
+			id: String(subject.id).replace(/[\r\n]/g, ''),
 			error,
-		);
+		});
 		reportHandled(error, { area: 'history', tags: { channel: input.channel } });
 		return false;
 	}
