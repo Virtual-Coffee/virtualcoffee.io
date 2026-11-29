@@ -23,7 +23,7 @@ import {
 } from '@/lib/history/eventLog';
 import { reportHandled } from '@/lib/monitoring/reportHandled';
 import type { Outbound } from '@/lib/outbound';
-import { redeem } from '@/lib/partners/partners';
+import { getPartner, redeem } from '@/lib/partners/partners';
 import {
 	claimInvite,
 	completeInvite,
@@ -382,10 +382,7 @@ export async function resendPartnerWelcome(
 	if (application.status !== 'member' || !application.partnerId) {
 		return { kind: 'wrong-status', status: application.status };
 	}
-	const [held] = await db()
-		.select({ name: partner.name })
-		.from(partner)
-		.where(eq(partner.id, application.partnerId));
+	const held = await getPartner(application.partnerId);
 	if (!held) return { kind: 'wrong-status', status: application.status };
 
 	return reissueSlackInvite(

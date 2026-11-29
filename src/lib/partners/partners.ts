@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto';
 
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import {
 	db,
@@ -9,8 +9,11 @@ import {
 	partnerQuotaLedger,
 	type Database,
 	type Partner,
+	type PartnerQuotaMovement,
 	type Transaction,
+	user,
 } from '@/db';
+import { isId } from '@/db/ids';
 import { countRows } from '@/lib/admin/pagedList';
 
 /**
@@ -172,6 +175,28 @@ export async function adjustQuota(
 	});
 }
 
+/** Null for an id that is not one, rather than a thrown 22P02. */
+export async function getPartner(id: string): Promise<Partner | null> {
+	if (!isId(id)) return null;
+
+	const [row] = await db().select().from(partner).where(eq(partner.id, id));
+	return row ?? null;
+}
+
+/** Names by id, for a list that labels each row with its Partner. */
+export async function partnerNames(
+	ids: readonly string[],
+): Promise<Record<string, string>> {
+	if (ids.length === 0) return {};
+
+	const rows = await db()
+		.select({ id: partner.id, name: partner.name })
+		.from(partner)
+		.where(inArray(partner.id, [...ids]));
+
+	return Object.fromEntries(rows.map((row) => [row.id, row.name]));
+}
+
 export type PartnerLink = {
 	partner: Partner;
 	remaining: number;
@@ -267,6 +292,28 @@ export type Redeemer = {
 	email: string;
 	redeemedAt: Date;
 };
+
+export type LedgerRow = Pick<
+	PartnerQuotaMovement,
+	'id' | 'delta' | 'reason' | 'body' | 'createdAt'
+> & { actorName: string | null };
+
+/** A Partner's quota movements, newest first, with who made each by hand. */
+export async function partnerLedger(partnerId: string): Promise<LedgerRow[]> {
+	return db()
+		.select({
+			id: partnerQuotaLedger.id,
+			delta: partnerQuotaLedger.delta,
+			reason: partnerQuotaLedger.reason,
+			body: partnerQuotaLedger.body,
+			createdAt: partnerQuotaLedger.createdAt,
+			actorName: user.name,
+		})
+		.from(partnerQuotaLedger)
+		.leftJoin(user, eq(user.id, partnerQuotaLedger.actorUserId))
+		.where(eq(partnerQuotaLedger.partnerId, partnerId))
+		.orderBy(desc(partnerQuotaLedger.createdAt), desc(partnerQuotaLedger.id));
+}
 
 /** Who spent this Partner's slots, most recent first. */
 export async function redeemersFor(partnerId: string): Promise<Redeemer[]> {
