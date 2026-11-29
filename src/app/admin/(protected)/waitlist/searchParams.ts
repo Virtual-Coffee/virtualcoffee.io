@@ -28,7 +28,11 @@ export function parseSearchParams(
 	return {
 		statuses:
 			status === 'all' ? undefined : chosen ? [chosen] : defaultStatuses,
-		source: oneOf(params.source, ['waitlist_signup', 'volunteer_invite']),
+		source: oneOf(params.source, [
+			'waitlist_signup',
+			'volunteer_invite',
+			'partner_invite',
+		]),
 		search: single(params.q) ?? undefined,
 		pageSize: PAGE_SIZE,
 		...parseListQuery(params, SORT_FIELDS, 'submittedAt'),

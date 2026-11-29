@@ -36,7 +36,20 @@ export function StatusBadge({ status }: { status: ApplicationStatus }) {
 	);
 }
 
-export function SourceBadge({ source }: { source: ApplicationSource }) {
+export function SourceBadge({
+	source,
+	partnerName,
+}: {
+	source: ApplicationSource;
+	partnerName?: string | null;
+}) {
+	if (source === 'partner_invite') {
+		return (
+			<span className="badge text-bg-info">
+				{sourceLabel(source, partnerName)}
+			</span>
+		);
+	}
 	return source === 'volunteer_invite' ? (
 		<span className="badge text-bg-primary">Volunteer invite</span>
 	) : (
@@ -51,7 +64,13 @@ export function statusLabel(status: ApplicationStatus) {
 /**
  * The same words `SourceBadge` uses, without the badge, for details lists.
  */
-export function sourceLabel(source: ApplicationSource) {
+export function sourceLabel(
+	source: ApplicationSource,
+	partnerName?: string | null,
+) {
+	if (source === 'partner_invite') {
+		return partnerName ? `Partner: ${partnerName}` : 'Partner';
+	}
 	return source === 'volunteer_invite' ? 'Volunteer invite' : 'Waitlist signup';
 }
 
