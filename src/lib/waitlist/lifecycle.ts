@@ -830,7 +830,8 @@ export async function joinThroughPartner(
 						email: input.email,
 						pronouns: input.pronouns ?? null,
 						githubUsername: input.githubUsername || null,
-						howDidYouHear: input.howDidYouHear ?? null,
+						// The Partner is how they heard; the form does not ask.
+						howDidYouHear: null,
 						journey: input.journey ?? null,
 						codeInterests: input.codeInterests ?? null,
 						virtualCoffee: input.virtualCoffee ?? null,

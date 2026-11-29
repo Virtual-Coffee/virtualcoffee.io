@@ -90,6 +90,19 @@ describe('submitMembershipApplication through a Partner Link', () => {
 		]);
 	});
 
+	test('drops a posted howDidYouHear', async () => {
+		notifySlack.mockResolvedValue({ ok: true, message: 'Posted to Slack.' });
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 1 });
+
+		await expect(
+			joinVia(stsd.code, { ...valid, howDidYouHear: 'A friend' }),
+		).rejects.toMatchObject(redirectTo('/join/partner/thank-you'));
+
+		const [row] = await db().select().from(membershipApplication);
+		expect(row.howDidYouHear).toBeNull();
+	});
+
 	test('a spammy-looking name is not quarantined', async () => {
 		notifySlack.mockResolvedValue({ ok: true, message: 'Posted to Slack.' });
 		sendEmail.mockResolvedValue(SENT);
