@@ -1,10 +1,17 @@
-import { and, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
-import { db, membershipApplication, type ApplicationStatus } from '@/db';
+import {
+	db,
+	membershipApplication,
+	partner,
+	type ApplicationStatus,
+	type Partner,
+} from '@/db';
 import { checkNote } from '@/lib/admin/notes';
 import { sendEmail } from '@/lib/email/transport';
 import type { EmailTemplate } from '@/lib/email/render';
 import { coffeeInvite } from '@/emails/coffeeInvite';
+import { partnerWelcome } from '@/emails/partnerWelcome';
 import { slackInvite } from '@/emails/slackInvite';
 import { welcome } from '@/emails/welcome';
 import {
@@ -16,6 +23,7 @@ import {
 } from '@/lib/history/eventLog';
 import { reportHandled } from '@/lib/monitoring/reportHandled';
 import type { Outbound } from '@/lib/outbound';
+import { redeem } from '@/lib/partners/partners';
 import {
 	claimInvite,
 	completeInvite,
@@ -347,19 +355,72 @@ export async function resendSlackInvite(
 ): Promise<Of<'done' | 'not-found' | 'wrong-status' | 'email-failed'>> {
 	const opened = await open(applicationId, 'resendSlackInvite');
 	if (isOutcome(opened)) return opened;
+
+	return reissueSlackInvite(
+		opened,
+		actor,
+		options,
+		{ send: 'Slack invite re-send', sent: 'Slack invite re-sent' },
+		slackInvite,
+		(inviteUrl) => ({ name: opened.application.name, inviteUrl }),
+	);
+}
+
+/**
+ * `resendSlackInvite` for a Partner Member, whose first email carried the
+ * handbook and the Coffee times too, so the replacement does as well. Valid
+ * only for a `member` that joined or was promoted through a Partner Link;
+ * anything else is `wrong-status`. The admin button is on /admin/partners,
+ * beside each redeemer.
+ */
+export async function resendPartnerWelcome(
+	applicationId: string,
+	actor: Actor,
+): Promise<Of<'done' | 'not-found' | 'wrong-status' | 'email-failed'>> {
+	const application = await getApplication(applicationId);
+	if (!application) return { kind: 'not-found' };
+	if (application.status !== 'member' || !application.partnerId) {
+		return { kind: 'wrong-status', status: application.status };
+	}
+	const [held] = await db()
+		.select({ name: partner.name })
+		.from(partner)
+		.where(eq(partner.id, application.partnerId));
+	if (!held) return { kind: 'wrong-status', status: application.status };
+
+	return reissueSlackInvite(
+		{ application, subject: applicationSubject(applicationId) },
+		actor,
+		{ copyMe: false },
+		{ send: 'Partner welcome re-send', sent: 'Partner welcome re-sent' },
+		partnerWelcome,
+		(inviteUrl) => ({
+			name: application.name,
+			partnerName: held.name,
+			inviteUrl,
+		}),
+	);
+}
+
+async function reissueSlackInvite<P extends object>(
+	opened: Opened,
+	actor: Actor,
+	options: SendOptions,
+	wording: { send: string; sent: string },
+	template: EmailTemplate<P>,
+	props: (inviteUrl: string) => P,
+): Promise<Of<'done' | 'email-failed'>> {
 	const { application, subject } = opened;
+	const applicationId = subject.id;
 
 	const minted = await createSlackInviteToken(applicationId);
 	const sent = await emailApplicant(
 		opened,
 		actor,
 		options,
-		'Slack invite re-send',
-		slackInvite,
-		{
-			name: application.name,
-			inviteUrl: `${siteUrl()}/join-slack?code=${minted.token}`,
-		},
+		wording.send,
+		template,
+		props(`${siteUrl()}/join-slack?code=${minted.token}`),
 		// Only this request's link: the previous one is still the one the
 		// member holds.
 		() => expireSlackInviteToken(minted.id, new Date()),
@@ -369,7 +430,7 @@ export async function resendSlackInvite(
 	// The email has gone, so a supersession that fails is not an error page:
 	// the send is recorded either way, and History says the old link is still
 	// live so a maintainer can re-send once more to retire it.
-	let what = `Slack invite re-sent to ${application.email}`;
+	let what = `${wording.sent} to ${application.email}`;
 	try {
 		await supersedeSlackInviteTokens(applicationId, minted, new Date());
 	} catch (error) {
@@ -641,4 +702,192 @@ export async function submit(
 			flagged: signal !== null,
 		};
 	});
+}
+
+/**
+ * `joined`: a member now, with a Slack token minted. `promoted` is true when
+ * an earlier application for the email was moved up instead of a new one
+ * written. `emailed` is how the welcome email went: a failure is already in
+ * History, and the maintainer resends it from /admin/partners.
+ * `inactive`: unknown, rotated-away, disabled or exhausted, or the last slot
+ * went to someone else between render and submit; nothing was saved.
+ * `already_member`: nothing was spent.
+ */
+export type PartnerJoin =
+	| {
+			kind: 'joined';
+			applicationId: string;
+			partner: Partner;
+			promoted: boolean;
+			emailed: Outbound;
+	  }
+	| { kind: 'inactive' }
+	| { kind: 'already_member' };
+
+/** Statuses a Partner Link promotes; `withdrawn` and `lapsed` get a new application. */
+const PROMOTABLE_STATUSES: ApplicationStatus[] = [
+	'waitlisted',
+	'coffee_invited',
+	'declined',
+	'suspected_spam',
+];
+
+/** Thrown inside the transaction so a lost race for the last slot rolls the application back. */
+class PartnerInactive extends Error {}
+
+/**
+ * Join as a member through a Partner Link (docs/adr/0021), skipping the
+ * Waitlist, the Coffee and `suspectSpam`: the Partner vouches for the person.
+ *
+ * One transaction locks the Partner, finds the email's existing application,
+ * writes or promotes it to `member`, spends a slot, and mints the Slack token.
+ * An existing `member` is turned away before anything is spent. The slot is
+ * spent last and a refusal rolls the whole write back, so the balance the
+ * applicant was shown is the one they are charged against. Persist first, send
+ * second (docs/adr/0005): the welcome email goes after the commit, and the
+ * Slack announcement is the caller's.
+ *
+ * A promoted application takes `source = 'partner_invite'` as well as the
+ * Partner, so the Waitlist's source label reads the same either way; History
+ * keeps the status it came from.
+ */
+export async function joinThroughPartner(
+	input: Submission,
+	code: string,
+): Promise<PartnerJoin> {
+	const now = new Date();
+
+	type Written = {
+		kind: 'written';
+		applicationId: string;
+		partner: Partner;
+		promoted: boolean;
+		token: string;
+	};
+	let written: Written | Exclude<PartnerJoin, { kind: 'joined' }>;
+	try {
+		written = await db().transaction(async (tx) => {
+			const [held] = await tx
+				.select()
+				.from(partner)
+				.where(eq(partner.code, code))
+				.for('update');
+			if (!held || held.disabledAt !== null) {
+				return { kind: 'inactive' } as const;
+			}
+
+			const existing = await tx
+				.select()
+				.from(membershipApplication)
+				.where(
+					sql`lower(${membershipApplication.email}) = ${input.email.toLowerCase()}`,
+				)
+				.orderBy(
+					desc(membershipApplication.submittedAt),
+					desc(membershipApplication.id),
+				)
+				.for('update');
+			if (existing.some((row) => row.status === 'member')) {
+				return { kind: 'already_member' } as const;
+			}
+			const promoting = existing.find((row) =>
+				PROMOTABLE_STATUSES.includes(row.status),
+			);
+
+			let applicationId: string;
+			if (promoting) {
+				applicationId = promoting.id;
+				await tx
+					.update(membershipApplication)
+					.set({
+						status: 'member',
+						source: 'partner_invite',
+						partnerId: held.id,
+						approvedAt: now,
+						closedAt: null,
+						agreedToCocAt: promoting.agreedToCocAt ?? now,
+					})
+					.where(eq(membershipApplication.id, promoting.id));
+				await recordEvent(
+					applicationSubject(applicationId),
+					{
+						type: 'partner_promoted',
+						fromStatus: promoting.status,
+						toStatus: 'member',
+						body: `Promoted from ${promoting.status.replace('_', ' ')} through the ${held.name} Partner Link`,
+					},
+					tx,
+				);
+			} else {
+				const [row] = await tx
+					.insert(membershipApplication)
+					.values({
+						name: input.name,
+						email: input.email,
+						pronouns: input.pronouns ?? null,
+						githubUsername: input.githubUsername || null,
+						howDidYouHear: input.howDidYouHear ?? null,
+						journey: input.journey ?? null,
+						codeInterests: input.codeInterests ?? null,
+						virtualCoffee: input.virtualCoffee ?? null,
+						status: 'member',
+						source: 'partner_invite',
+						partnerId: held.id,
+						agreedToCocAt: now,
+						submittedAt: now,
+						approvedAt: now,
+					})
+					.returning({ id: membershipApplication.id });
+				applicationId = row.id;
+				await recordEvent(
+					applicationSubject(applicationId),
+					{
+						type: 'partner_joined',
+						toStatus: 'member',
+						body: `Joined through the ${held.name} Partner Link`,
+					},
+					tx,
+				);
+			}
+
+			const redeemed = await redeem(tx, { partnerId: held.id }, applicationId);
+			if (!redeemed.ok) throw new PartnerInactive();
+
+			const { token } = await createSlackInviteToken(applicationId, tx);
+			return {
+				kind: 'written',
+				applicationId,
+				partner: held,
+				promoted: Boolean(promoting),
+				token,
+			} as const;
+		});
+	} catch (error) {
+		if (error instanceof PartnerInactive) return { kind: 'inactive' };
+		throw error;
+	}
+	if (written.kind !== 'written') return written;
+
+	const { applicationId, partner: joinedPartner, promoted, token } = written;
+	const emailed = await sendEmail(
+		partnerWelcome,
+		{
+			name: input.name,
+			partnerName: joinedPartner.name,
+			inviteUrl: `${siteUrl()}/join-slack?code=${token}`,
+		},
+		{ to: input.email },
+	);
+	await recordOutcome(applicationSubject(applicationId), {
+		channel: 'email',
+		outbound: emailed,
+		what: `Partner welcome email to ${input.email}`,
+	});
+	return {
+		kind: 'joined',
+		applicationId,
+		partner: joinedPartner,
+		promoted,
+		emailed,
+	};
 }

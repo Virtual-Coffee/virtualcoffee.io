@@ -2,9 +2,17 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { and, eq } from 'drizzle-orm';
 
-import { applicationEvent, db, inviteToken, membershipApplication } from '@/db';
+import {
+	applicationEvent,
+	db,
+	inviteToken,
+	membershipApplication,
+	partnerQuotaLedger,
+} from '@/db';
 import { coffeeInvite } from '@/emails/coffeeInvite';
+import { partnerWelcome } from '@/emails/partnerWelcome';
 import { slackInvite } from '@/emails/slackInvite';
+import { partnerBalance } from '@/lib/partners/partners';
 import { welcome } from '@/emails/welcome';
 import { MAX_NOTE_LENGTH } from '@/lib/admin/notes';
 import * as invites from '@/lib/volunteers/invites';
@@ -19,8 +27,10 @@ import {
 	failWrites,
 	insertApplication,
 	insertInvite,
+	insertPartner,
 	insertUser,
 	inviteRow,
+	partnerLedgerRow,
 } from '@/test/db/fixtures';
 
 import { createSlackInviteToken, slackInviteForToken } from './inviteTokens';
@@ -28,8 +38,10 @@ import {
 	approve,
 	close,
 	coffeeInviteApplicant,
+	joinThroughPartner,
 	recordAttendance,
 	release,
+	resendPartnerWelcome,
 	resendSlackInvite,
 	submit,
 	type Actor,
@@ -928,5 +940,353 @@ describe('submit', () => {
 
 		await expect(inviteRow(id)).resolves.toMatchObject({ status: 'pending' });
 		expect(await db().select().from(membershipApplication)).toEqual([]);
+	});
+});
+
+describe('joinThroughPartner', () => {
+	const ada = { name: 'Ada Lovelace', email: 'ada@example.test' };
+
+	const applications = () => db().select().from(membershipApplication);
+	const ledger = (partnerId: string) =>
+		db()
+			.select()
+			.from(partnerQuotaLedger)
+			.where(eq(partnerQuotaLedger.partnerId, partnerId));
+
+	test('a new applicant becomes a member, spends a slot, gets a token and a welcome email', async () => {
+		vi.stubEnv('URL', 'https://virtualcoffee.io');
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ name: 'STSD', grant: 3 });
+
+		const joined = await joinThroughPartner(ada, stsd.code);
+
+		expect(joined).toEqual({
+			kind: 'joined',
+			applicationId: expect.any(String),
+			partner: expect.objectContaining({ id: stsd.id, name: 'STSD' }),
+			promoted: false,
+			emailed: SENT,
+		});
+		if (joined.kind !== 'joined') return;
+		await expect(applicationRow(joined.applicationId)).resolves.toMatchObject({
+			status: 'member',
+			source: 'partner_invite',
+			partnerId: stsd.id,
+			isPriority: false,
+			waitlistedAt: null,
+		});
+		await expect(partnerBalance(stsd.id)).resolves.toBe(2);
+		await expect(ledger(stsd.id)).resolves.toContainEqual(
+			expect.objectContaining({
+				reason: 'redeem',
+				delta: -1,
+				applicationId: joined.applicationId,
+			}),
+		);
+		expect(await db().select().from(inviteToken)).toHaveLength(1);
+		const [template, props, envelope] = sendEmail.mock.calls[0];
+		expect(template).toBe(partnerWelcome);
+		expect(props).toEqual({
+			name: 'Ada Lovelace',
+			partnerName: 'STSD',
+			inviteUrl: expect.stringContaining(
+				'https://virtualcoffee.io/join-slack?code=',
+			),
+		});
+		expect(envelope).toEqual({ to: 'ada@example.test' });
+		await expect(applicationEvents(joined.applicationId)).resolves.toEqual([
+			expect.objectContaining({ type: 'partner_joined' }),
+			expect.objectContaining({
+				type: 'email_sent',
+				body: 'Partner welcome email to ada@example.test',
+			}),
+		]);
+	});
+
+	test('the application, the slot and the token are saved before the email goes', async () => {
+		let seen: { status: string; ledger: number; tokens: number } | undefined;
+		sendEmail.mockImplementation(async () => {
+			seen = {
+				status: (await applications())[0].status,
+				ledger: (await db().select().from(partnerQuotaLedger)).length,
+				tokens: (await db().select().from(inviteToken)).length,
+			};
+			return SENT;
+		});
+		const stsd = await insertPartner({ grant: 1 });
+
+		await joinThroughPartner(ada, stsd.code);
+
+		expect(seen).toEqual({ status: 'member', ledger: 2, tokens: 1 });
+	});
+
+	test.each([
+		'waitlisted',
+		'coffee_invited',
+		'declined',
+		'suspected_spam',
+	] as const)(
+		'an existing %s application is promoted, not duplicated, and spends a slot',
+		async (status) => {
+			sendEmail.mockResolvedValue(SENT);
+			const stsd = await insertPartner({ name: 'STSD', grant: 2 });
+			const { id } = await insertApplication({
+				email: 'Ada@Example.test',
+				status,
+				closedAt: status === 'declined' ? new Date() : null,
+			});
+
+			await expect(joinThroughPartner(ada, stsd.code)).resolves.toMatchObject({
+				kind: 'joined',
+				applicationId: id,
+				promoted: true,
+			});
+
+			expect(await applications()).toHaveLength(1);
+			await expect(applicationRow(id)).resolves.toMatchObject({
+				status: 'member',
+				source: 'partner_invite',
+				partnerId: stsd.id,
+				closedAt: null,
+			});
+			await expect(partnerBalance(stsd.id)).resolves.toBe(1);
+			const events = await db()
+				.select()
+				.from(applicationEvent)
+				.where(eq(applicationEvent.applicationId, id));
+			expect(events).toContainEqual(
+				expect.objectContaining({
+					type: 'partner_promoted',
+					fromStatus: status,
+					toStatus: 'member',
+				}),
+			);
+			expect(await db().select().from(inviteToken)).toHaveLength(1);
+		},
+	);
+
+	test.each(['withdrawn', 'lapsed'] as const)(
+		'a %s application is left alone and a new member application is written',
+		async (status) => {
+			sendEmail.mockResolvedValue(SENT);
+			const stsd = await insertPartner({ grant: 1 });
+			const { id } = await insertApplication({ email: ada.email, status });
+
+			const joined = await joinThroughPartner(ada, stsd.code);
+
+			expect(joined).toMatchObject({ kind: 'joined', promoted: false });
+			if (joined.kind !== 'joined') return;
+			expect(joined.applicationId).not.toBe(id);
+			await expect(applicationRow(id)).resolves.toMatchObject({ status });
+			expect(await applications()).toHaveLength(2);
+		},
+	);
+
+	test('an existing member spends nothing and gets nothing', async () => {
+		const stsd = await insertPartner({ grant: 1 });
+		await insertApplication({ email: 'ADA@example.test', status: 'member' });
+
+		await expect(joinThroughPartner(ada, stsd.code)).resolves.toEqual({
+			kind: 'already_member',
+		});
+
+		await expect(partnerBalance(stsd.id)).resolves.toBe(1);
+		expect(await applications()).toHaveLength(1);
+		expect(await db().select().from(inviteToken)).toEqual([]);
+		expect(sendEmail).not.toHaveBeenCalled();
+	});
+
+	test('a member application wins over an older declined one for the same email', async () => {
+		const stsd = await insertPartner({ grant: 1 });
+		await insertApplication({ email: ada.email, status: 'declined' });
+		await insertApplication({ email: ada.email, status: 'member' });
+
+		await expect(joinThroughPartner(ada, stsd.code)).resolves.toEqual({
+			kind: 'already_member',
+		});
+		await expect(partnerBalance(stsd.id)).resolves.toBe(1);
+	});
+
+	test.each([
+		['an unknown code', async () => 'nope'],
+		[
+			'a disabled link',
+			async () =>
+				(await insertPartner({ grant: 2, disabledAt: new Date() })).code,
+		],
+		['an exhausted link', async () => (await insertPartner({ grant: 0 })).code],
+		[
+			'a link spent down to zero',
+			async () => {
+				const spent = await insertPartner({ grant: 1 });
+				await partnerLedgerRow({
+					partnerId: spent.id,
+					delta: -1,
+					reason: 'adjust',
+					body: 'used elsewhere',
+				});
+				return spent.code;
+			},
+		],
+	])('%s is inactive and saves nothing', async (_name, makeCode) => {
+		const code = await makeCode();
+
+		await expect(joinThroughPartner(ada, code)).resolves.toEqual({
+			kind: 'inactive',
+		});
+
+		expect(await applications()).toEqual([]);
+		expect(await db().select().from(inviteToken)).toEqual([]);
+		expect(
+			(await db().select().from(partnerQuotaLedger)).filter(
+				(row) => row.reason === 'redeem',
+			),
+		).toEqual([]);
+		expect(sendEmail).not.toHaveBeenCalled();
+	});
+
+	test('losing the last slot rolls an existing application back to what it was', async () => {
+		const stsd = await insertPartner({ grant: 1 });
+		await partnerLedgerRow({
+			partnerId: stsd.id,
+			delta: -1,
+			reason: 'adjust',
+			body: 'spent',
+		});
+		const { id } = await insertApplication({
+			email: ada.email,
+			status: 'declined',
+		});
+
+		await expect(joinThroughPartner(ada, stsd.code)).resolves.toEqual({
+			kind: 'inactive',
+		});
+
+		await expect(applicationRow(id)).resolves.toMatchObject({
+			status: 'declined',
+			partnerId: null,
+		});
+		await expect(applicationEvents(id)).resolves.toEqual([]);
+	});
+
+	test('the spam heuristic is skipped', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 1 });
+
+		const joined = await joinThroughPartner(
+			{ name: 'HXtBTQgRAfwqQQPyStQoKS', email: 'a.d.a.l.o.v@gmail.com' },
+			stsd.code,
+		);
+
+		expect(joined).toMatchObject({ kind: 'joined' });
+		expect((await applications())[0].status).toBe('member');
+	});
+
+	test('a failed write leaves no application, no slot spent and no email', async () => {
+		const stsd = await insertPartner({ grant: 1 });
+		const fault = await failInserts('invite_token');
+		try {
+			await expect(joinThroughPartner(ada, stsd.code)).rejects.toThrow();
+		} finally {
+			await fault.remove();
+		}
+
+		expect(await applications()).toEqual([]);
+		await expect(partnerBalance(stsd.id)).resolves.toBe(1);
+		expect(sendEmail).not.toHaveBeenCalled();
+	});
+
+	test('a failed email is recorded and the membership stands', async () => {
+		sendEmail.mockResolvedValue(NOT_SENT);
+		const stsd = await insertPartner({ grant: 1 });
+
+		const joined = await joinThroughPartner(ada, stsd.code);
+
+		expect(joined).toMatchObject({ kind: 'joined', emailed: NOT_SENT });
+		if (joined.kind !== 'joined') return;
+		await expect(applicationRow(joined.applicationId)).resolves.toMatchObject({
+			status: 'member',
+		});
+		await expect(applicationEvents(joined.applicationId)).resolves.toEqual([
+			expect.objectContaining({ type: 'partner_joined' }),
+			expect.objectContaining({ type: 'email_failed' }),
+		]);
+	});
+});
+
+describe('resendPartnerWelcome', () => {
+	test('retires the earlier link, sends partnerWelcome again and records it', async () => {
+		vi.stubEnv('URL', 'https://virtualcoffee.io');
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ name: 'STSD', grant: 1 });
+		const joined = await joinThroughPartner(
+			{ name: 'Ada Lovelace', email: 'ada@example.test' },
+			stsd.code,
+		);
+		if (joined.kind !== 'joined') throw new Error('did not join');
+		const [, firstProps] = sendEmail.mock.calls[0];
+		const first = codeIn(firstProps.inviteUrl);
+		sendEmail.mockClear();
+
+		await expect(
+			resendPartnerWelcome(joined.applicationId, admin),
+		).resolves.toEqual({ kind: 'done' });
+
+		await expect(slackInviteForToken(first)).resolves.toEqual({
+			ok: false,
+			reason: 'expired',
+		});
+		const [template, props] = sendEmail.mock.calls[0];
+		expect(template).toBe(partnerWelcome);
+		expect(props).toMatchObject({ partnerName: 'STSD' });
+		await expect(
+			slackInviteForToken(codeIn(props.inviteUrl)),
+		).resolves.toMatchObject({ ok: true });
+		const events = await applicationEvents(joined.applicationId);
+		expect(events.at(-1)).toEqual(
+			expect.objectContaining({
+				type: 'email_sent',
+				body: expect.stringContaining('Partner welcome re-sent'),
+				actorUserId: admin.userId,
+			}),
+		);
+	});
+
+	test('a failed send keeps the earlier link working', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 1 });
+		const joined = await joinThroughPartner(
+			{ name: 'Ada Lovelace', email: 'ada@example.test' },
+			stsd.code,
+		);
+		if (joined.kind !== 'joined') throw new Error('did not join');
+		const [, firstProps] = sendEmail.mock.calls[0];
+		sendEmail.mockResolvedValue(NOT_SENT);
+
+		await expect(
+			resendPartnerWelcome(joined.applicationId, admin),
+		).resolves.toMatchObject({ kind: 'email-failed' });
+
+		await expect(
+			slackInviteForToken(codeIn(firstProps.inviteUrl)),
+		).resolves.toMatchObject({ ok: true });
+	});
+
+	test('only for a member who came through a Partner Link', async () => {
+		const plain = await insertApplication({ status: 'member' });
+		const waiting = await insertApplication({ status: 'waitlisted' });
+
+		await expect(resendPartnerWelcome(plain.id, admin)).resolves.toEqual({
+			kind: 'wrong-status',
+			status: 'member',
+		});
+		await expect(resendPartnerWelcome(waiting.id, admin)).resolves.toEqual({
+			kind: 'wrong-status',
+			status: 'waitlisted',
+		});
+		await expect(
+			resendPartnerWelcome('00000000-0000-7000-8000-000000000000', admin),
+		).resolves.toEqual({ kind: 'not-found' });
+		expect(sendEmail).not.toHaveBeenCalled();
 	});
 });
