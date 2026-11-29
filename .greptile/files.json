@@ -158,6 +158,18 @@
 			]
 		},
 		{
+			"path": "docs/adr/0021-partner-links-skip-both-approvals.md",
+			"description": "Partner Links: the Partner Quota ledger and joining without either approval",
+			"scope": [
+				"src/lib/partners/**",
+				"src/lib/waitlist/lifecycle.ts",
+				"src/app/join/**",
+				"src/app/admin/(protected)/partners/**",
+				"src/emails/partnerWelcome.tsx",
+				"drizzle/**"
+			]
+		},
+		{
 			"path": "docs/bot-list.md",
 			"description": "Policy for who is blocked; src/data/bots.ts is generated from it",
 			"scope": [
@@ -176,6 +188,7 @@
 				"src/lib/history/**",
 				"src/lib/waitlist/**",
 				"src/lib/volunteers/**",
+				"src/lib/partners/**",
 				"src/lib/submissions/**",
 				"src/lib/outbound.ts",
 				"src/lib/slack/**",

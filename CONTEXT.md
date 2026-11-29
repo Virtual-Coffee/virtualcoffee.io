@@ -21,7 +21,8 @@ _Avoid_: Waiting list, backlog
 **Application Source**:
 How a Membership Application arrived: a Waitlist signup came through `/join`
 on its own; a Volunteer invite came through a Claim Link and enters the
-Waitlist with priority.
+Waitlist with priority; a Partner invite came through a Partner Link and is a
+Member at once.
 _Avoid_: Source, origin, channel, referral source
 
 **Coffee Invite**:
@@ -80,6 +81,23 @@ The single-use link an Invite sends to the person being invited. It carries
 them to the ordinary join form, where they still answer every question and
 agree to the Code of Conduct themselves.
 _Avoid_: Invite link, referral link, token
+
+**Partner**:
+An outside organisation, within a program such as OSWeave, whose people may
+join without either approval. Holds one Partner Link and a Partner Quota;
+`docs/adr/0021`.
+_Avoid_: Sponsor, referrer, org tag
+
+**Partner Link**:
+A Partner's reusable link to `/join`. Anyone who uses it while the Partner is
+active and has quota left becomes a Member straight away and is emailed the
+Slack invite. Rotating it replaces the link; the old one stops working.
+_Avoid_: Claim Link (that is single-use and leads to the Waitlist), invite link
+
+**Partner Quota**:
+How many more people may join through a Partner's link. Granted and adjusted
+by hand, spent one join at a time, never below zero.
+_Avoid_: Invite Allowance (a Volunteer's), credits, seats
 
 ## People
 
