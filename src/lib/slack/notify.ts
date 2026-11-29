@@ -322,6 +322,8 @@ export function partnerMemberJoinedMessage(joined: {
 	email: string;
 	partnerName: string;
 	adminUrl: string;
+	/** Whether the welcome email (with the Slack invite) went out. */
+	emailed: boolean;
 }): SlackMessage {
 	const title = 'Partner Member Joined';
 	return {
@@ -335,7 +337,9 @@ export function partnerMemberJoinedMessage(joined: {
 					['Email', joined.email],
 					['Partner', joined.partnerName],
 				],
-				note: '_Joined through a Partner Link, so no Waitlist or Coffee. The welcome email carries their Slack invite._',
+				note: joined.emailed
+					? '_Joined through a Partner Link, so no Waitlist or Coffee. The welcome email carries their Slack invite._'
+					: '_Joined through a Partner Link, so no Waitlist or Coffee. The welcome email with their Slack invite did not send: re-send it from the Partner page._',
 				buttons: [
 					{
 						url: joined.adminUrl,

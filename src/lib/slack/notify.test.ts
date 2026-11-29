@@ -349,6 +349,7 @@ describe('the messages', () => {
 			email: 'ada@example.test',
 			partnerName: '<!channel> STSD',
 			adminUrl: 'https://virtualcoffee.io/admin/waitlist/01',
+			emailed: true,
 		});
 		expect(message.text).toBe('Partner Member Joined — <!channel> STSD');
 		expect(richTextFields(message)).toEqual({
@@ -360,6 +361,17 @@ describe('the messages', () => {
 			'View in admin': 'https://virtualcoffee.io/admin/waitlist/01',
 		});
 		expect(message.blocks.map((block) => block.type)).toEqual(['container']);
+	});
+
+	test('a partner join says so when the welcome email did not send', () => {
+		const message = partnerMemberJoinedMessage({
+			name: 'Ada',
+			email: 'ada@example.test',
+			partnerName: 'STSD',
+			adminUrl: 'https://virtualcoffee.io/admin/waitlist/01',
+			emailed: false,
+		});
+		expect(notes(message)).toEqual([expect.stringContaining('did not send')]);
 	});
 
 	test('quarantined submissions are named in the footer, linked to their page', () => {

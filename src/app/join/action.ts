@@ -164,11 +164,15 @@ async function joinThroughPartnerLink(
 					email: data.email,
 					partnerName: joined.partner.name,
 					adminUrl: `${siteUrl()}${applicationPath(joined.applicationId)}`,
+					emailed: joined.emailed.ok,
 				}),
 			),
 	);
 
-	redirect(PARTNER_WELCOME);
+	// A failed send is in History; the page must not promise an email.
+	redirect(
+		joined.emailed.ok ? PARTNER_WELCOME : `${PARTNER_WELCOME}?emailed=0`,
+	);
 }
 
 /**

@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
 import { db } from '@/db';
+import { recordEvent } from '@/lib/history/eventLog';
+import { applicationSubject } from '@/lib/waitlist/applications';
 import {
 	insertApplication,
 	insertPartner,
@@ -346,14 +348,62 @@ describe('listPartners and redeemersFor', () => {
 				name: 'Grace',
 				email: 'grace@example.test',
 				redeemedAt: expect.any(Date),
+				welcome: 'unknown',
 			},
 			{
 				applicationId: first.id,
 				name: 'Ada',
 				email: 'ada@example.test',
 				redeemedAt: expect.any(Date),
+				welcome: 'unknown',
 			},
 		]);
+	});
+
+	test('reports the latest partner welcome send per redeemer', async () => {
+		const { id, code } = await insertPartner({ grant: 3 });
+		const sent = await insertApplication({ status: 'member' });
+		const failed = await insertApplication({ status: 'member' });
+		const retried = await insertApplication({ status: 'member' });
+		for (const app of [sent, failed, retried]) {
+			await db().transaction((tx) => redeem(tx, { code }, app.id));
+		}
+		const record = (
+			applicationId: string,
+			type: 'email_sent' | 'email_failed',
+			body: string,
+		) => recordEvent(applicationSubject(applicationId), { type, body });
+		await record(
+			sent.id,
+			'email_sent',
+			'Partner welcome email to a@example.test',
+		);
+		await record(
+			failed.id,
+			'email_failed',
+			'Partner welcome email to b@example.test failed: nope',
+		);
+		await record(
+			retried.id,
+			'email_failed',
+			'Partner welcome email to c@example.test failed: nope',
+		);
+		await record(
+			retried.id,
+			'email_sent',
+			'Partner welcome re-sent to c@example.test',
+		);
+		// An unrelated email must not read as the welcome.
+		await record(failed.id, 'email_sent', 'Coffee invite to b@example.test');
+
+		const byId = Object.fromEntries(
+			(await redeemersFor(id)).map((row) => [row.applicationId, row.welcome]),
+		);
+		expect(byId).toEqual({
+			[sent.id]: 'sent',
+			[failed.id]: 'failed',
+			[retried.id]: 'sent',
+		});
 	});
 });
 

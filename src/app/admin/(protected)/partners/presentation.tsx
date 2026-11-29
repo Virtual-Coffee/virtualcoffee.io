@@ -16,6 +16,18 @@ export function PartnerStateBadge({ disabledAt }: { disabledAt: Date | null }) {
 	);
 }
 
+export function WelcomeStatusBadge({
+	status,
+}: {
+	status: 'sent' | 'failed' | 'unknown';
+}) {
+	if (status === 'sent')
+		return <span className="badge text-bg-success">Sent</span>;
+	if (status === 'failed')
+		return <span className="badge text-bg-danger">Failed</span>;
+	return <span className="badge text-bg-light border">Unknown</span>;
+}
+
 /** Absolute, because it is pasted into emails and chats. */
 export function partnerLinkUrl(code: string): string {
 	return `${siteUrl()}/join?partner=${encodeURIComponent(code)}`;

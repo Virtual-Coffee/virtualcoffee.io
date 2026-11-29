@@ -1,8 +1,9 @@
 import { randomBytes } from 'crypto';
 
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, like, sql } from 'drizzle-orm';
 
 import {
+	applicationEvent,
 	db,
 	membershipApplication,
 	partner,
@@ -291,6 +292,8 @@ export type Redeemer = {
 	name: string;
 	email: string;
 	redeemedAt: Date;
+	/** The latest partner welcome send in History: `unknown` when none is recorded. */
+	welcome: 'sent' | 'failed' | 'unknown';
 };
 
 export type LedgerRow = Pick<
@@ -315,9 +318,9 @@ export async function partnerLedger(partnerId: string): Promise<LedgerRow[]> {
 		.orderBy(desc(partnerQuotaLedger.createdAt), desc(partnerQuotaLedger.id));
 }
 
-/** Who spent this Partner's slots, most recent first. */
+/** Who spent this Partner's slots, most recent first, with how their welcome email went. */
 export async function redeemersFor(partnerId: string): Promise<Redeemer[]> {
-	return db()
+	const rows = await db()
 		.select({
 			applicationId: membershipApplication.id,
 			name: membershipApplication.name,
@@ -336,4 +339,40 @@ export async function redeemersFor(partnerId: string): Promise<Redeemer[]> {
 			),
 		)
 		.orderBy(desc(partnerQuotaLedger.createdAt), desc(partnerQuotaLedger.id));
+	if (rows.length === 0) return [];
+
+	// Newest first, so the first event seen per application is its latest send.
+	// The first send and a re-send both record a body starting "Partner welcome".
+	const events = await db()
+		.select({
+			applicationId: applicationEvent.applicationId,
+			type: applicationEvent.type,
+		})
+		.from(applicationEvent)
+		.where(
+			and(
+				inArray(
+					applicationEvent.applicationId,
+					rows.map((row) => row.applicationId),
+				),
+				inArray(applicationEvent.type, ['email_sent', 'email_failed']),
+				like(applicationEvent.body, 'Partner welcome%'),
+			),
+		)
+		.orderBy(desc(applicationEvent.createdAt), desc(applicationEvent.id));
+
+	const latest = new Map<string, Redeemer['welcome']>();
+	for (const event of events) {
+		if (!latest.has(event.applicationId)) {
+			latest.set(
+				event.applicationId,
+				event.type === 'email_sent' ? 'sent' : 'failed',
+			);
+		}
+	}
+
+	return rows.map((row) => ({
+		...row,
+		welcome: latest.get(row.applicationId) ?? 'unknown',
+	}));
 }

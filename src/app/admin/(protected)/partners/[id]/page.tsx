@@ -21,6 +21,7 @@ import {
 	LEDGER_LABELS,
 	PartnerStateBadge,
 	partnerLinkUrl,
+	WelcomeStatusBadge,
 } from '../presentation';
 
 export const metadata = {
@@ -80,6 +81,7 @@ export default async function PartnerDetailPage({
 										<th scope="col">Name</th>
 										<th scope="col">Email</th>
 										<th scope="col">Joined</th>
+										<th scope="col">Welcome email</th>
 										<th scope="col">
 											<span className="visually-hidden">Actions</span>
 										</th>
@@ -99,6 +101,9 @@ export default async function PartnerDetailPage({
 											</td>
 											<td className="text-body-secondary">{row.email}</td>
 											<td>{formatDateTime(row.redeemedAt)}</td>
+											<td>
+												<WelcomeStatusBadge status={row.welcome} />
+											</td>
 											<td className="text-end">
 												{canManage && (
 													<ResendWelcomeButton

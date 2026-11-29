@@ -5,7 +5,7 @@ import { fieldErrors, formDataWith } from '@/test/forms';
 import { partnerWelcome } from '@/emails/partnerWelcome';
 import { partnerBalance } from '@/lib/partners/partners';
 import { notifySlack, sendEmail } from '@/test/mocks/spies';
-import { SENT } from '@/test/outbound';
+import { NOT_SENT, SENT } from '@/test/outbound';
 import { redirectTo } from '@/test/next';
 import { buttonLinks, notes, richTextFields } from '@/test/slack';
 import type { SlackMessage } from '@/lib/slack/blocks';
@@ -120,6 +120,18 @@ describe('submitMembershipApplication through a Partner Link', () => {
 		await expect(applicationEvents(row.id)).resolves.toContainEqual(
 			expect.objectContaining({ type: 'notification_failed' }),
 		);
+	});
+
+	test('a failed welcome email lands on the variant page and the Slack post says so', async () => {
+		notifySlack.mockResolvedValue({ ok: true, message: 'Posted to Slack.' });
+		sendEmail.mockResolvedValue(NOT_SENT);
+		const stsd = await insertPartner({ grant: 1 });
+
+		await expect(joinVia(stsd.code)).rejects.toMatchObject(
+			redirectTo('/join/partner/thank-you?emailed=0'),
+		);
+
+		expect(notes(posted())).toEqual([expect.stringContaining('did not send')]);
 	});
 
 	test('an existing member is told so and nothing is spent', async () => {
