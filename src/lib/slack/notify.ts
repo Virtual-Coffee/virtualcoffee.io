@@ -311,3 +311,40 @@ export function applicationSubmittedMessage(application: {
 		],
 	};
 }
+
+/**
+ * Someone joined through a Partner Link: a member at once, so there is no
+ * queue to count and no review to wait for. The Partner is named in the
+ * subtitle and as a field, both as typed values (docs/adr/0016).
+ */
+export function partnerMemberJoinedMessage(joined: {
+	name: string;
+	email: string;
+	partnerName: string;
+	adminUrl: string;
+}): SlackMessage {
+	const title = 'Partner Member Joined';
+	return {
+		text: text(title, joined.partnerName),
+		blocks: [
+			notification({
+				title,
+				subtitle: joined.partnerName,
+				fields: [
+					['Name', joined.name],
+					['Email', joined.email],
+					['Partner', joined.partnerName],
+				],
+				note: '_Joined through a Partner Link, so no Waitlist or Coffee. The welcome email carries their Slack invite._',
+				buttons: [
+					{
+						url: joined.adminUrl,
+						label: 'View in admin',
+						id: 'view_in_admin',
+						primary: true,
+					},
+				],
+			}),
+		],
+	};
+}
