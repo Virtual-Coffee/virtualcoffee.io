@@ -1065,6 +1065,38 @@ describe('joinThroughPartner', () => {
 		},
 	);
 
+	test('a promoted application takes the new submission, keeping old answers where the new ones are blank', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 1 });
+		const { id } = await insertApplication({
+			email: ada.email,
+			name: 'A. Lovelace',
+			pronouns: 'she/her',
+			journey: 'old journey',
+			codeInterests: 'old interests',
+			virtualCoffee: 'old hope',
+		});
+
+		await joinThroughPartner(
+			{
+				...ada,
+				name: 'Ada Lovelace',
+				journey: 'new journey',
+				codeInterests: '',
+			},
+			stsd.code,
+		);
+
+		await expect(applicationRow(id)).resolves.toMatchObject({
+			email: ada.email,
+			name: 'Ada Lovelace',
+			pronouns: 'she/her',
+			journey: 'new journey',
+			codeInterests: 'old interests',
+			virtualCoffee: 'old hope',
+		});
+	});
+
 	test.each(['withdrawn', 'lapsed'] as const)(
 		'a %s application is left alone and a new member application is written',
 		async (status) => {

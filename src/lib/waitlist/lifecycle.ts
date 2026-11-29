@@ -803,6 +803,13 @@ export async function joinThroughPartner(
 						approvedAt: now,
 						closedAt: null,
 						agreedToCocAt: promoting.agreedToCocAt ?? now,
+						// What they just typed wins; a blank keeps the earlier answer.
+						// The email stays: it is how the row was found.
+						name: input.name || promoting.name,
+						pronouns: input.pronouns || promoting.pronouns,
+						journey: input.journey || promoting.journey,
+						codeInterests: input.codeInterests || promoting.codeInterests,
+						virtualCoffee: input.virtualCoffee || promoting.virtualCoffee,
 					})
 					.where(eq(membershipApplication.id, promoting.id));
 				await recordEvent(
