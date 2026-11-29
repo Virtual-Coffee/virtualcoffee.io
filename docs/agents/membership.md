@@ -19,7 +19,7 @@ Each table has one writer; go through it.
 - `src/lib/history/eventLog.ts` writes `application_event`, `submission_event` and `volunteer_event`: `recordOutcome()` turns an Outbound into History, `transitionAndRecord()` commits a status change with its event. Labels in `src/lib/history/eventLabels.ts` are keyed by the enums, so a new event type is a type error until labelled.
 - `src/lib/volunteers/invites.ts` writes `volunteer_invite_ledger` and sends every Claim Link (`issueAndSend`, `resendClaimLink`).
 - `src/lib/waitlist/lifecycle.ts` writes an Application's status and owns the guards, the send-first order and invite completion; the transition table is `applicationStatuses.ts`, which the action panel reads. Only the import writes `lapsed`.
-- `src/lib/partners/partners.ts` writes `partner` and `partner_quota_ledger`; `submit()` spends a Partner Quota slot through its `redeem()` inside the application's transaction — `docs/adr/0021`.
+- `src/lib/partners/partners.ts` writes `partner` and `partner_quota_ledger`; `joinThroughPartner()` (`src/lib/waitlist/lifecycle.ts`) spends a Partner Quota slot through its `redeem()` inside the application's transaction — `docs/adr/0021`.
 - The Invite Allowance is an append-only ledger; a correction is a new row through `adjustBalance` with a reason — `docs/adr/0011`.
 - Volunteers imported from Airtable come from a reviewed mapping — `docs/adr/0012`. Before running an Airtable script, read `scripts/airtable/README.md`.
 

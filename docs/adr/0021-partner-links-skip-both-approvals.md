@@ -24,16 +24,18 @@ and the old link stops resolving at once.
 
 Redeeming the link makes the applicant a `member` directly, with
 `source = 'partner_invite'` and the Partner attached. One transaction locks the
-Partner row, checks the balance, writes the `redeem` row, writes or promotes
-the application, and issues the `/join-slack` token; the `partnerWelcome`
+Partner row, writes or promotes the application, writes the `redeem` row if
+the balance allows (rolling everything back if not), and issues the
+`/join-slack` token; the `partnerWelcome`
 email and the #admin announcement follow, per docs/adr/0005. The spam heuristic
 is skipped, as for a Claim Link (docs/adr/0017): the Partner vouches for the
 person.
 
-An existing application for the same email is promoted whatever its status —
-`waitlisted`, `coffee_invited`, `declined` or `suspected_spam` — and spends a
-slot. A Partner's vouching outranks an earlier Decline. An email that is
-already a `member` spends nothing.
+An existing `waitlisted`, `coffee_invited`, `declined` or `suspected_spam`
+application for the same email is promoted and spends a slot; a `withdrawn` or
+`lapsed` one is left as history and a new application is written. A Partner's
+vouching outranks an earlier Decline. An email that is already a `member`
+spends nothing.
 
 A disabled or exhausted link shows "this link is no longer active" instead of
 the form. A submission that loses the race for the last slot is rejected the
@@ -49,5 +51,8 @@ the welcome email.
   Quota is the only limit on how many arrive this way.
 - A Decline can be undone by anyone holding a Partner Link. Disabling or
   rotating the link is the remedy when a link leaks.
+- The duplicate-email check is a courtesy, not a constraint: two joins with
+  the same new email through two different Partners at the same moment write
+  two Members and spend a slot from each.
 - `partner_manager` holds applicant emails for the Partner's redeemers, and
   may belong to someone outside the VC maintainers.
