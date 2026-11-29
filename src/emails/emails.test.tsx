@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { renderEmail, type EmailTemplate } from '@/lib/email/render';
 import coffeeInviteDefault, { coffeeInvite } from './coffeeInvite';
+import partnerWelcomeDefault, { partnerWelcome } from './partnerWelcome';
 import slackInviteDefault, { slackInvite } from './slackInvite';
 import volunteerAccrualDefault, { volunteerAccrual } from './volunteerAccrual';
 import volunteerGrantDefault, { volunteerGrant } from './volunteerGrant';
@@ -43,6 +44,13 @@ const templates = [
 		'welcome',
 		welcome,
 		{ name: 'Ada Lovelace', inviteUrl: URL },
+		'Hi Ada,\n',
+		URL,
+	],
+	[
+		'partnerWelcome',
+		partnerWelcome,
+		{ name: 'Ada Lovelace', partnerName: 'STSD', inviteUrl: URL },
 		'Hi Ada,\n',
 		URL,
 	],
@@ -120,6 +128,7 @@ describe.each(templates)('%s', (_name, template, props, greeting, link) => {
 describe('the preview server', () => {
 	test.each([
 		['coffeeInvite', coffeeInviteDefault, coffeeInvite.Email],
+		['partnerWelcome', partnerWelcomeDefault, partnerWelcome.Email],
 		['slackInvite', slackInviteDefault, slackInvite.Email],
 		['volunteerAccrual', volunteerAccrualDefault, volunteerAccrual.Email],
 		['volunteerGrant', volunteerGrantDefault, volunteerGrant.Email],
@@ -191,6 +200,36 @@ describe('welcome', () => {
 						.includes(
 							'https://virtualcoffee.io/resources/virtual-coffee-handbook',
 						),
+				}),
+			),
+		);
+	});
+});
+
+describe('partnerWelcome', () => {
+	test('names the partner and carries the handbook, the Slack skip line and both meetings', async () => {
+		await expect(
+			renderEmail(partnerWelcome, {
+				name: 'Ada',
+				partnerName: 'STSD',
+				inviteUrl: URL,
+			}),
+		).resolves.toEqual(
+			expect.schemaMatching(
+				z.object({
+					html: z
+						.string()
+						.includes(
+							'href="https://virtualcoffee.io/resources/virtual-coffee-handbook"',
+						)
+						.includes('href="https://virtualcoffee.io/join-coffee?day=tuesday"')
+						.includes(
+							'href="https://virtualcoffee.io/join-coffee?day=thursday"',
+						),
+					text: z
+						.string()
+						.includes('joined through STSD')
+						.includes('Already in Virtual Coffee’s Slack? Skip the button.'),
 				}),
 			),
 		);
