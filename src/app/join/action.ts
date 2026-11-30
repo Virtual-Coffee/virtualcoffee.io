@@ -124,12 +124,7 @@ export async function submitMembershipApplication(
 	redirect(THANKS);
 }
 
-/**
- * The partner path: the applicant is a member when this returns, so the
- * result is a page, not a thank-you for the Waitlist. `inactive` goes back to
- * `/join?partner=`, which renders the same "no longer active" message a stale
- * link gets, with nothing saved. Announced after the write, as above.
- */
+/** The partner path (docs/adr/0021): `inactive` goes back to the "no longer active" page. */
 async function joinThroughPartnerLink(
 	data: z.infer<typeof schema>,
 	code: string,

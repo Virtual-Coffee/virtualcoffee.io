@@ -367,11 +367,8 @@ export async function resendSlackInvite(
 }
 
 /**
- * `resendSlackInvite` for a Partner Member, whose first email carried the
- * handbook and the Coffee times too, so the replacement does as well. Valid
- * only for a `member` that joined or was promoted through a Partner Link;
- * anything else is `wrong-status`. The admin button is on /admin/partners,
- * beside each redeemer.
+ * `resendSlackInvite` for a Partner Member (docs/adr/0021); anything not a
+ * `member` with a Partner is `wrong-status`.
  */
 export async function resendPartnerWelcome(
 	applicationId: string,
@@ -702,13 +699,9 @@ export async function submit(
 }
 
 /**
- * `joined`: a member now, with a Slack token minted. `promoted` is true when
- * an earlier application for the email was moved up instead of a new one
- * written. `emailed` is how the welcome email went: a failure is already in
- * History, and the maintainer resends it from /admin/partners.
- * `inactive`: unknown, rotated-away, disabled or exhausted, or the last slot
- * went to someone else between render and submit; nothing was saved.
- * `already_member`: nothing was spent.
+ * `inactive` includes losing the last slot between render and submit; nothing
+ * was saved. `already_member` spends nothing. A failed `emailed` is already in
+ * History (docs/adr/0021).
  */
 export type PartnerJoin =
 	| {
@@ -733,20 +726,9 @@ const PROMOTABLE_STATUSES: ApplicationStatus[] = [
 class PartnerInactive extends Error {}
 
 /**
- * Join as a member through a Partner Link (docs/adr/0021), skipping the
- * Waitlist, the Coffee and `suspectSpam`: the Partner vouches for the person.
- *
- * One transaction locks the Partner, finds the email's existing application,
- * writes or promotes it to `member`, spends a slot, and mints the Slack token.
- * An existing `member` is turned away before anything is spent. The slot is
- * spent last and a refusal rolls the whole write back, so the balance the
- * applicant was shown is the one they are charged against. Persist first, send
- * second (docs/adr/0005): the welcome email goes after the commit, and the
- * Slack announcement is the caller's.
- *
- * A promoted application takes `source = 'partner_invite'` as well as the
- * Partner, so the Waitlist's source label reads the same either way; History
- * keeps the status it came from.
+ * Join as a member through a Partner Link, skipping the Waitlist, the Coffee
+ * and `suspectSpam` (docs/adr/0021). The slot is spent last so a refusal rolls
+ * the write back; the welcome email follows the commit (docs/adr/0005).
  */
 export async function joinThroughPartner(
 	input: Submission,
