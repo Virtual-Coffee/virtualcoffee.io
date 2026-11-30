@@ -45,6 +45,9 @@ export default async function PartnersPage() {
 										<th scope="col" className="text-end">
 											Remaining
 										</th>
+										<th scope="col" className="text-end">
+											Redeemed
+										</th>
 										<th scope="col">State</th>
 										<th scope="col">Link</th>
 									</tr>
@@ -59,6 +62,7 @@ export default async function PartnersPage() {
 											</td>
 											<td>{row.program}</td>
 											<td className="text-end">{row.remaining}</td>
+											<td className="text-end">{row.redeemedCount}</td>
 											<td>
 												<PartnerStateBadge disabledAt={row.disabledAt} />
 											</td>

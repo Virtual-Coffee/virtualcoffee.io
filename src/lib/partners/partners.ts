@@ -253,14 +253,19 @@ export async function redeem(
 	return { ok: true };
 }
 
-export type PartnerRow = Partner & { remaining: number };
+export type PartnerRow = Partner & { remaining: number; redeemedCount: number };
 
-/** Every Partner with its remaining quota, newest first. */
+/** Every Partner with its remaining quota and redeemer count, newest first. */
 export async function listPartners(): Promise<PartnerRow[]> {
 	const balances = db()
 		.select({
 			partnerId: partnerQuotaLedger.partnerId,
 			total: quotaSum().as('total'),
+			// The rows `redeemersFor` lists on the detail page.
+			redeemed:
+				sql<string>`count(*) filter (where ${partnerQuotaLedger.reason} = 'redeem')`.as(
+					'redeemed',
+				),
 		})
 		.from(partnerQuotaLedger)
 		.groupBy(partnerQuotaLedger.partnerId)
@@ -270,6 +275,7 @@ export async function listPartners(): Promise<PartnerRow[]> {
 		.select({
 			partner,
 			total: balances.total,
+			redeemed: balances.redeemed,
 		})
 		.from(partner)
 		.leftJoin(balances, eq(balances.partnerId, partner.id))
@@ -278,6 +284,7 @@ export async function listPartners(): Promise<PartnerRow[]> {
 	return rows.map((row) => ({
 		...row.partner,
 		remaining: asCount(row.total),
+		redeemedCount: asCount(row.redeemed),
 	}));
 }
 

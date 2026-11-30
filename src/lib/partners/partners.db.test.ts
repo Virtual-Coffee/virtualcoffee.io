@@ -301,15 +301,19 @@ describe('redeem', () => {
 });
 
 describe('listPartners and redeemersFor', () => {
-	test('lists each Partner with its remaining quota', async () => {
+	test('lists each Partner with its remaining quota and redeemed count', async () => {
 		const a = await insertPartner({ grant: 5 });
 		const b = await insertPartner();
 		await redeemFor(a.id);
+		await redeemFor(a.id);
+		await adjustQuota(a.id, 1, 'Not a redeemer', null);
 
 		const rows = await listPartners();
 		expect(
-			Object.fromEntries(rows.map((row) => [row.id, row.remaining])),
-		).toEqual({ [a.id]: 4, [b.id]: 0 });
+			Object.fromEntries(
+				rows.map((row) => [row.id, [row.remaining, row.redeemedCount]]),
+			),
+		).toEqual({ [a.id]: [4, 2], [b.id]: [0, 0] });
 	});
 
 	test('names who redeemed, most recent first', async () => {
