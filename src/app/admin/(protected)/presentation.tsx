@@ -3,16 +3,9 @@ import type { Route } from 'next';
 import type { ReactNode } from 'react';
 
 import type { ApplicationSource, ApplicationStatus } from '@/db';
+import { STATUS_LABELS } from '@/lib/waitlist/applicationStatuses';
 
-export const STATUS_LABELS: Record<ApplicationStatus, string> = {
-	waitlisted: 'Waitlisted',
-	coffee_invited: 'Coffee invited',
-	member: 'Member',
-	declined: 'Declined',
-	withdrawn: 'Withdrawn',
-	lapsed: 'Lapsed',
-	suspected_spam: 'Suspected spam',
-};
+export { STATUS_LABELS };
 
 // `lapsed` is deliberately muted rather than red: nobody decided anything, and
 // colouring it like a rejection would misrepresent ~1,378 people.
@@ -36,6 +29,15 @@ export function StatusBadge({ status }: { status: ApplicationStatus }) {
 	);
 }
 
+const SOURCE_LABELS: Record<
+	ApplicationSource,
+	{ label: string; badge: string }
+> = {
+	waitlist_signup: { label: 'Waitlist signup', badge: 'text-bg-light border' },
+	volunteer_invite: { label: 'Volunteer invite', badge: 'text-bg-primary' },
+	partner_invite: { label: 'Partner', badge: 'text-bg-info' },
+};
+
 export function SourceBadge({
 	source,
 	partnerName,
@@ -43,17 +45,10 @@ export function SourceBadge({
 	source: ApplicationSource;
 	partnerName?: string | null;
 }) {
-	if (source === 'partner_invite') {
-		return (
-			<span className="badge text-bg-info">
-				{sourceLabel(source, partnerName)}
-			</span>
-		);
-	}
-	return source === 'volunteer_invite' ? (
-		<span className="badge text-bg-primary">Volunteer invite</span>
-	) : (
-		<span className="badge text-bg-light border">Waitlist signup</span>
+	return (
+		<span className={`badge ${SOURCE_LABELS[source].badge}`}>
+			{sourceLabel(source, partnerName)}
+		</span>
 	);
 }
 
@@ -68,10 +63,10 @@ export function sourceLabel(
 	source: ApplicationSource,
 	partnerName?: string | null,
 ) {
-	if (source === 'partner_invite') {
-		return partnerName ? `Partner: ${partnerName}` : 'Partner';
+	if (source === 'partner_invite' && partnerName) {
+		return `Partner: ${partnerName}`;
 	}
-	return source === 'volunteer_invite' ? 'Volunteer invite' : 'Waitlist signup';
+	return SOURCE_LABELS[source].label;
 }
 
 /**

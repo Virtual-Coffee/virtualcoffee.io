@@ -36,6 +36,7 @@ import { suspectSpam } from '@/util/forms/spamHeuristics';
 import {
 	QUARANTINE_STATUSES,
 	QUEUE_STATUSES,
+	STATUS_LABELS,
 	can,
 	type LifecycleAction,
 } from './applicationStatuses';
@@ -833,7 +834,7 @@ export async function joinThroughPartner(
 						type: 'partner_promoted',
 						fromStatus: promoting.status,
 						toStatus: 'member',
-						body: `Promoted from ${promoting.status.replace('_', ' ')} through the ${held.name} Partner Link`,
+						body: `Promoted from ${STATUS_LABELS[promoting.status].toLowerCase()} through the ${held.name} Partner Link`,
 					},
 					tx,
 				);

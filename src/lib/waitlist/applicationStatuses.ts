@@ -2,6 +2,16 @@ import type { ApplicationStatus } from '@/db';
 
 // No runtime import of `@/db` here: client components read these lists.
 
+export const STATUS_LABELS: Record<ApplicationStatus, string> = {
+	waitlisted: 'Waitlisted',
+	coffee_invited: 'Coffee invited',
+	member: 'Member',
+	declined: 'Declined',
+	withdrawn: 'Withdrawn',
+	lapsed: 'Lapsed',
+	suspected_spam: 'Suspected spam',
+};
+
 export const QUEUE_STATUSES: ApplicationStatus[] = [
 	'waitlisted',
 	'coffee_invited',

@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from '@/db';
+import { applicationSource, type ApplicationStatus } from '@/db';
 import type { ListFilters, SortField } from '@/lib/waitlist/applications';
 import {
 	oneOf,
@@ -28,11 +28,7 @@ export function parseSearchParams(
 	return {
 		statuses:
 			status === 'all' ? undefined : chosen ? [chosen] : defaultStatuses,
-		source: oneOf(params.source, [
-			'waitlist_signup',
-			'volunteer_invite',
-			'partner_invite',
-		]),
+		source: oneOf(params.source, applicationSource.enumValues),
 		search: single(params.q) ?? undefined,
 		pageSize: PAGE_SIZE,
 		...parseListQuery(params, SORT_FIELDS, 'submittedAt'),
