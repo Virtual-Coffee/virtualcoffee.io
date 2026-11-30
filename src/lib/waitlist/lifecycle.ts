@@ -23,7 +23,7 @@ import {
 } from '@/lib/history/eventLog';
 import { reportHandled } from '@/lib/monitoring/reportHandled';
 import type { Outbound } from '@/lib/outbound';
-import { getPartner, redeem } from '@/lib/partners/partners';
+import { getPartner, PARTNER_WELCOME, redeem } from '@/lib/partners/partners';
 import {
 	claimInvite,
 	completeInvite,
@@ -386,7 +386,10 @@ export async function resendPartnerWelcome(
 		{ application, subject: applicationSubject(applicationId) },
 		actor,
 		{ copyMe: false },
-		{ send: 'Partner welcome re-send', sent: 'Partner welcome re-sent' },
+		{
+			send: `${PARTNER_WELCOME} re-send`,
+			sent: `${PARTNER_WELCOME} re-sent`,
+		},
 		partnerWelcome,
 		(inviteUrl) => ({
 			name: application.name,
@@ -898,7 +901,7 @@ export async function joinThroughPartner(
 	await recordOutcome(applicationSubject(applicationId), {
 		channel: 'email',
 		outbound: emailed,
-		what: `Partner welcome email to ${input.email}`,
+		what: `${PARTNER_WELCOME} email to ${input.email}`,
 	});
 	return {
 		kind: 'joined',

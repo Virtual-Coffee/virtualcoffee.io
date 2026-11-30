@@ -281,13 +281,21 @@ export async function listPartners(): Promise<PartnerRow[]> {
 	}));
 }
 
+export type WelcomeOutcome = 'sent' | 'failed' | 'unknown';
+
+/**
+ * How History names a partner welcome send; `redeemersFor` finds them by it
+ * because an event records only email-vs-notification, not which template.
+ */
+export const PARTNER_WELCOME = 'Partner welcome';
+
 export type Redeemer = {
 	applicationId: string;
 	name: string;
 	email: string;
 	redeemedAt: Date;
 	/** The latest partner welcome send in History: `unknown` when none is recorded. */
-	welcome: 'sent' | 'failed' | 'unknown';
+	welcome: WelcomeOutcome;
 };
 
 export type LedgerRow = Pick<
@@ -336,7 +344,6 @@ export async function redeemersFor(partnerId: string): Promise<Redeemer[]> {
 	if (rows.length === 0) return [];
 
 	// Newest first, so the first event seen per application is its latest send.
-	// The first send and a re-send both record a body starting "Partner welcome".
 	const events = await db()
 		.select({
 			applicationId: applicationEvent.applicationId,
@@ -350,12 +357,12 @@ export async function redeemersFor(partnerId: string): Promise<Redeemer[]> {
 					rows.map((row) => row.applicationId),
 				),
 				inArray(applicationEvent.type, ['email_sent', 'email_failed']),
-				like(applicationEvent.body, 'Partner welcome%'),
+				like(applicationEvent.body, `${PARTNER_WELCOME}%`),
 			),
 		)
 		.orderBy(desc(applicationEvent.createdAt), desc(applicationEvent.id));
 
-	const latest = new Map<string, Redeemer['welcome']>();
+	const latest = new Map<string, WelcomeOutcome>();
 	for (const event of events) {
 		if (!latest.has(event.applicationId)) {
 			latest.set(

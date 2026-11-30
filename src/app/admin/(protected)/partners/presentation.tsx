@@ -1,4 +1,5 @@
 import type { PartnerQuotaMovement } from '@/db';
+import type { WelcomeOutcome } from '@/lib/partners/partners';
 import { siteUrl } from '@/util/url.server';
 
 /** What a ledger movement was, as a word rather than an enum value. */
@@ -16,11 +17,7 @@ export function PartnerStateBadge({ disabledAt }: { disabledAt: Date | null }) {
 	);
 }
 
-export function WelcomeStatusBadge({
-	status,
-}: {
-	status: 'sent' | 'failed' | 'unknown';
-}) {
+export function WelcomeStatusBadge({ status }: { status: WelcomeOutcome }) {
 	if (status === 'sent')
 		return <span className="badge text-bg-success">Sent</span>;
 	if (status === 'failed')
