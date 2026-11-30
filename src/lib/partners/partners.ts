@@ -109,12 +109,7 @@ export type Rotated =
 	{ ok: true; code: string } | { ok: false; reason: 'not_found' };
 
 /** Replace the code; the old one stops resolving at once. */
-export async function rotateCode(
-	partnerId: string,
-	// Nothing records who rotated, so this is only here for the caller's
-	// symmetry with the other writers; the admin action logs it.
-	_actorUserId: string | null,
-): Promise<Rotated> {
+export async function rotateCode(partnerId: string): Promise<Rotated> {
 	const [row] = await db()
 		.update(partner)
 		.set({ code: newCode(), updatedAt: new Date() })
@@ -130,7 +125,6 @@ export async function rotateCode(
 export async function setDisabled(
 	partnerId: string,
 	disabled: boolean,
-	_actorUserId: string | null,
 ): Promise<{ ok: true } | { ok: false; reason: 'not_found' }> {
 	const [row] = await db()
 		.update(partner)
@@ -233,43 +227,31 @@ export async function partnerForCode(
 	};
 }
 
-export type Redeemed =
-	| { ok: true; partner: Partner }
-	/** Unknown, rotated-away, disabled or exhausted: all read the same to an applicant. */
-	| { ok: false; reason: 'inactive' };
+export type Redeemed = { ok: true } | { ok: false; reason: 'exhausted' };
 
 /**
- * Spend one slot on `applicationId`. Takes the caller's transaction: the slot
- * is only spent if the application it names is written with it, and the lock
- * on the Partner's row is what stops two submissions overspending the last one.
+ * Spend one slot on `applicationId`, in the caller's transaction so the slot
+ * is only spent if the application is written with it. The caller must hold
+ * the Partner's row `FOR UPDATE` (as `joinThroughPartner` does), which is what
+ * stops two submissions overspending the last slot.
  */
 export async function redeem(
 	tx: Transaction,
-	by: { code: string } | { partnerId: string },
+	partnerId: string,
 	applicationId: string,
 ): Promise<Redeemed> {
-	const [held] = await tx
-		.select()
-		.from(partner)
-		.where(
-			'code' in by ? eq(partner.code, by.code) : eq(partner.id, by.partnerId),
-		)
-		.for('update');
-
-	if (!held || held.disabledAt !== null)
-		return { ok: false, reason: 'inactive' };
-	if ((await partnerBalance(held.id, tx)) < 1) {
-		return { ok: false, reason: 'inactive' };
+	if ((await partnerBalance(partnerId, tx)) < 1) {
+		return { ok: false, reason: 'exhausted' };
 	}
 
 	await tx.insert(partnerQuotaLedger).values({
-		partnerId: held.id,
+		partnerId,
 		delta: -1,
 		reason: 'redeem',
 		applicationId,
 	});
 
-	return { ok: true, partner: held };
+	return { ok: true };
 }
 
 export type PartnerRow = Partner & { remaining: number };

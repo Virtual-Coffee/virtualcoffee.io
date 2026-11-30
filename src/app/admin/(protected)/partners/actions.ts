@@ -68,11 +68,11 @@ export async function createPartner(
 export async function rotatePartnerLink(
 	partnerId: string,
 ): Promise<ActionResult> {
-	const session = await requirePermission('partners', 'manage');
+	await requirePermission('partners', 'manage');
 
 	if (!isId(partnerId)) return { ok: false, message: GONE };
 
-	const rotated = await rotateCode(partnerId, await actorId(session.user.id));
+	const rotated = await rotateCode(partnerId);
 	if (!rotated.ok) return { ok: false, message: GONE };
 
 	revalidate(partnerId);
@@ -86,15 +86,11 @@ export async function setPartnerDisabled(
 	partnerId: string,
 	disabled: boolean,
 ): Promise<ActionResult> {
-	const session = await requirePermission('partners', 'manage');
+	await requirePermission('partners', 'manage');
 
 	if (!isId(partnerId)) return { ok: false, message: GONE };
 
-	const result = await setDisabled(
-		partnerId,
-		disabled,
-		await actorId(session.user.id),
-	);
+	const result = await setDisabled(partnerId, disabled);
 	if (!result.ok) return { ok: false, message: GONE };
 
 	revalidate(partnerId);

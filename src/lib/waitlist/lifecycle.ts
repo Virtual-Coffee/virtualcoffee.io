@@ -867,7 +867,7 @@ export async function joinThroughPartner(
 				);
 			}
 
-			const redeemed = await redeem(tx, { partnerId: held.id }, applicationId);
+			const redeemed = await redeem(tx, held.id, applicationId);
 			if (!redeemed.ok) throw new PartnerInactive();
 
 			const { token } = await createSlackInviteToken(applicationId, tx);

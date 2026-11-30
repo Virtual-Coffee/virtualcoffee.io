@@ -25,10 +25,10 @@ import {
 	setDisabled,
 } from './partners';
 
-/** Redeem in its own transaction, as lifecycle's submit will call it. */
-async function redeemFor(code: string) {
+/** Redeem in its own transaction; production callers hold the Partner's row lock. */
+async function redeemFor(partnerId: string) {
 	const { id } = await insertApplication({ status: 'member' });
-	return db().transaction((tx) => redeem(tx, { code }, id));
+	return db().transaction((tx) => redeem(tx, partnerId, id));
 }
 
 describe('createPartner', () => {
@@ -162,7 +162,7 @@ describe('balance and adjustQuota', () => {
 describe('rotateCode', () => {
 	test('the new code resolves and the old one does not', async () => {
 		const { id, code } = await insertPartner({ grant: 2 });
-		const rotated = await rotateCode(id, null);
+		const rotated = await rotateCode(id);
 
 		expect(rotated).toEqual({ ok: true, code: expect.any(String) });
 		if (!rotated.ok) return;
@@ -174,19 +174,9 @@ describe('rotateCode', () => {
 		});
 	});
 
-	test('the old code can no longer be redeemed', async () => {
-		const { id, code } = await insertPartner({ grant: 2 });
-		await rotateCode(id, null);
-		await expect(redeemFor(code)).resolves.toEqual({
-			ok: false,
-			reason: 'inactive',
-		});
-		expect(await partnerBalance(id)).toBe(2);
-	});
-
 	test('reports an unknown Partner', async () => {
 		await expect(
-			rotateCode('018f0000-0000-7000-8000-000000000000', null),
+			rotateCode('018f0000-0000-7000-8000-000000000000'),
 		).resolves.toEqual({ ok: false, reason: 'not_found' });
 	});
 });
@@ -207,7 +197,7 @@ describe('setDisabled and partnerForCode', () => {
 	test('disabling switches the link off and enabling brings it back, code and ledger intact', async () => {
 		const { id, code } = await insertPartner({ grant: 4 });
 
-		await expect(setDisabled(id, true, null)).resolves.toEqual({ ok: true });
+		await expect(setDisabled(id, true)).resolves.toEqual({ ok: true });
 		await expect(partnerForCode(code)).resolves.toMatchObject({
 			partner: { disabledAt: expect.any(Date) },
 			remaining: 4,
@@ -215,7 +205,7 @@ describe('setDisabled and partnerForCode', () => {
 		});
 		expect(await activePartnerCount()).toBe(0);
 
-		await expect(setDisabled(id, false, null)).resolves.toEqual({ ok: true });
+		await expect(setDisabled(id, false)).resolves.toEqual({ ok: true });
 		await expect(partnerForCode(code)).resolves.toMatchObject({
 			partner: { disabledAt: null },
 			remaining: 4,
@@ -244,51 +234,37 @@ describe('setDisabled and partnerForCode', () => {
 
 	test('reports an unknown Partner', async () => {
 		await expect(
-			setDisabled('018f0000-0000-7000-8000-000000000000', true, null),
+			setDisabled('018f0000-0000-7000-8000-000000000000', true),
 		).resolves.toEqual({ ok: false, reason: 'not_found' });
 	});
 });
 
 describe('redeem', () => {
 	test('spends one slot and names the application', async () => {
-		const { id, code } = await insertPartner({ grant: 2 });
-		const result = await redeemFor(code);
+		const { id } = await insertPartner({ grant: 2 });
+		const result = await redeemFor(id);
 
-		expect(result).toMatchObject({ ok: true, partner: { id } });
+		expect(result).toEqual({ ok: true });
 		expect(await partnerBalance(id)).toBe(1);
 	});
 
-	test('can redeem by Partner id', async () => {
-		const { id } = await insertPartner({ grant: 1 });
-		const application = await insertApplication({ status: 'member' });
-		const result = await db().transaction((tx) =>
-			redeem(tx, { partnerId: id }, application.id),
-		);
-		expect(result).toMatchObject({ ok: true });
-	});
-
-	test('is inactive when disabled, exhausted or unknown, and spends nothing', async () => {
-		const disabled = await insertPartner({ grant: 3 });
-		await setDisabled(disabled.id, true, null);
+	test('is refused when exhausted, and spends nothing', async () => {
 		const empty = await insertPartner();
 
-		for (const code of [disabled.code, empty.code, 'unknown']) {
-			await expect(redeemFor(code)).resolves.toEqual({
-				ok: false,
-				reason: 'inactive',
-			});
-		}
-		expect(await partnerBalance(disabled.id)).toBe(3);
+		await expect(redeemFor(empty.id)).resolves.toEqual({
+			ok: false,
+			reason: 'exhausted',
+		});
 		expect(await partnerBalance(empty.id)).toBe(0);
 	});
 
 	test('rolls back with the caller transaction', async () => {
-		const { id, code } = await insertPartner({ grant: 1 });
+		const { id } = await insertPartner({ grant: 1 });
 		const application = await insertApplication({ status: 'member' });
 
 		await expect(
 			db().transaction(async (tx) => {
-				await redeem(tx, { code }, application.id);
+				await redeem(tx, id, application.id);
 				throw new Error('later step failed');
 			}),
 		).rejects.toThrow('later step failed');
@@ -296,28 +272,28 @@ describe('redeem', () => {
 	});
 
 	// PGlite is one session (docs/testing.md), so two transactions cannot be
-	// staged against each other; the FOR UPDATE in `redeem` is not exercised
-	// here, only the check it protects.
+	// staged against each other; the caller's row lock is not exercised here,
+	// only the check it protects.
 	test('never overspends: the second redeem of the last slot is refused', async () => {
-		const { id, code } = await insertPartner({ grant: 1 });
+		const { id } = await insertPartner({ grant: 1 });
 
-		await expect(redeemFor(code)).resolves.toMatchObject({ ok: true });
-		await expect(redeemFor(code)).resolves.toEqual({
+		await expect(redeemFor(id)).resolves.toEqual({ ok: true });
+		await expect(redeemFor(id)).resolves.toEqual({
 			ok: false,
-			reason: 'inactive',
+			reason: 'exhausted',
 		});
 		expect(await partnerBalance(id)).toBe(0);
 	});
 
 	test('refuses a second redeem for the same application', async () => {
-		const { code } = await insertPartner({ grant: 3 });
+		const { id } = await insertPartner({ grant: 3 });
 		const { id: applicationId } = await insertApplication({
 			status: 'member',
 		});
-		await db().transaction((tx) => redeem(tx, { code }, applicationId));
+		await db().transaction((tx) => redeem(tx, id, applicationId));
 
 		await expect(
-			db().transaction((tx) => redeem(tx, { code }, applicationId)),
+			db().transaction((tx) => redeem(tx, id, applicationId)),
 		).rejects.toMatchObject({
 			cause: { constraint: 'partner_quota_ledger_redeem_idx' },
 		});
@@ -328,7 +304,7 @@ describe('listPartners and redeemersFor', () => {
 	test('lists each Partner with its remaining quota', async () => {
 		const a = await insertPartner({ grant: 5 });
 		const b = await insertPartner();
-		await redeemFor(a.code);
+		await redeemFor(a.id);
 
 		const rows = await listPartners();
 		expect(
@@ -337,7 +313,7 @@ describe('listPartners and redeemersFor', () => {
 	});
 
 	test('names who redeemed, most recent first', async () => {
-		const { id, code } = await insertPartner({ grant: 3 });
+		const { id } = await insertPartner({ grant: 3 });
 		const first = await insertApplication({
 			name: 'Ada',
 			email: 'ada@example.test',
@@ -348,8 +324,8 @@ describe('listPartners and redeemersFor', () => {
 			email: 'grace@example.test',
 			status: 'member',
 		});
-		await db().transaction((tx) => redeem(tx, { code }, first.id));
-		await db().transaction((tx) => redeem(tx, { code }, second.id));
+		await db().transaction((tx) => redeem(tx, id, first.id));
+		await db().transaction((tx) => redeem(tx, id, second.id));
 		await adjustQuota(id, 1, 'Not a redeemer', null);
 
 		expect(await redeemersFor(id)).toEqual([
@@ -371,12 +347,12 @@ describe('listPartners and redeemersFor', () => {
 	});
 
 	test('reports the latest partner welcome send per redeemer', async () => {
-		const { id, code } = await insertPartner({ grant: 3 });
+		const { id } = await insertPartner({ grant: 3 });
 		const sent = await insertApplication({ status: 'member' });
 		const failed = await insertApplication({ status: 'member' });
 		const retried = await insertApplication({ status: 'member' });
 		for (const app of [sent, failed, retried]) {
-			await db().transaction((tx) => redeem(tx, { code }, app.id));
+			await db().transaction((tx) => redeem(tx, id, app.id));
 		}
 		const record = (
 			applicationId: string,
