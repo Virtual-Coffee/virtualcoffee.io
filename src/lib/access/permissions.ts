@@ -162,7 +162,7 @@ export const GRANTABLE_ROLES = [
 	},
 	{
 		name: 'partner_manager',
-		description: 'Partner invite links and their quotas',
+		description: 'Partner Links and their quotas',
 	},
 ] as const satisfies ReadonlyArray<{ name: RoleName; description: string }>;
 
