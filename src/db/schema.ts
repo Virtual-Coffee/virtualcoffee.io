@@ -681,7 +681,7 @@ export const inviteToken = pgTable(
 /* Partners and Partner Quota                                                 */
 /* -------------------------------------------------------------------------- */
 
-/** Why a movement of a Partner's quota was recorded; see docs/adr/0011. */
+/** Why a movement of a Partner's quota was recorded; docs/adr/0021, in the pattern of docs/adr/0011. */
 export const partnerQuotaReason = pgEnum('partner_quota_reason', [
 	'grant',
 	'adjust',
