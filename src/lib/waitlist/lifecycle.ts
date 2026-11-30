@@ -5,6 +5,7 @@ import {
 	membershipApplication,
 	partner,
 	type ApplicationStatus,
+	type Database,
 	type MembershipApplication,
 	type Partner,
 	type Transaction,
@@ -531,9 +532,23 @@ export async function release(
 	return { kind: 'done' };
 }
 
+/**
+ * Serialise writers for one email until the transaction ends, so the
+ * duplicate check that follows sees whatever the other one committed
+ * (docs/adr/0021). `hashtext` collisions only cost a wait.
+ */
+async function lockEmail(tx: Transaction, email: string): Promise<void> {
+	await tx.execute(
+		sql`select pg_advisory_xact_lock(hashtext(${email.toLowerCase()}))`,
+	);
+}
+
 /** Whether this email already has an application waiting, invited or a member. */
-async function liveApplicationFor(email: string): Promise<boolean> {
-	const [live] = await db()
+async function liveApplicationFor(
+	email: string,
+	executor: Database | Transaction = db(),
+): Promise<boolean> {
+	const [live] = await executor
 		.select({ id: membershipApplication.id })
 		.from(membershipApplication)
 		.where(
@@ -588,20 +603,22 @@ export async function submit(
 	 * withdrew or lapsed can apply again; someone already waiting, invited or
 	 * a member gets told so instead of a second row for a reviewer to notice.
 	 *
-	 * Checked before the transaction, so nothing is written and a Claim Link
-	 * is not burned. Deliberately a lookup and not a unique index: the imported
-	 * history holds duplicates, and this is a courtesy rather than a boundary —
-	 * two submissions racing each other can still both land, and the spam
-	 * guard's own scope (drive-by bots, not a determined sender) is unchanged.
+	 * Checked under the per-email lock before the Claim Link is redeemed, so
+	 * nothing is written or burned and a racing partner join cannot slip a
+	 * second row in. A lookup and not a unique index: the imported history
+	 * holds duplicates.
 	 *
 	 * The message does tell a caller whether an address is in the pipeline.
 	 * Accepted: this is a community waitlist behind the edge rate limit
 	 * (netlify/edge-functions/rate-limit-join.ts), and telling someone they
 	 * already applied is worth more than hiding that from a prober.
 	 */
-	if (await liveApplicationFor(input.email)) return { kind: 'duplicate' };
-
 	return db().transaction(async (tx): Promise<Submitted> => {
+		await lockEmail(tx, input.email);
+		if (await liveApplicationFor(input.email, tx)) {
+			return { kind: 'duplicate' };
+		}
+
 		let claimed: ClaimedInvite | null = null;
 		/**
 		 * Redeem the Claim Link and write the application together. A racing
@@ -890,6 +907,7 @@ export async function joinThroughPartner(
 		written = await db().transaction(async (tx) => {
 			const held = await lockActivePartner(tx, code);
 			if (!held) return { kind: 'inactive' } as const;
+			await lockEmail(tx, input.email);
 
 			const existing = await tx
 				.select()

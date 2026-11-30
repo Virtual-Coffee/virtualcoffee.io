@@ -53,8 +53,10 @@ the welcome email.
   Quota is the only limit on how many arrive this way.
 - A Decline can be undone by anyone holding a Partner Link. Disabling or
   rotating the link is the remedy when a link leaks.
-- The duplicate-email check is a courtesy, not a constraint: two joins with
-  the same new email through two different Partners at the same moment write
-  two Members and spend a slot from each.
+- A waitlist submit and a Partner join for one email take the same
+  transaction-scoped advisory lock (`hashtext(lower(email))`) before their
+  duplicate check, so concurrent writers leave one live application and spend
+  one slot. The check is still a lookup, not a unique index, because the
+  imported history holds duplicates.
 - `partner_manager` holds applicant emails for the Partner's redeemers, and
   may belong to someone outside the VC maintainers.

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import {
 	applicationEvent,
@@ -15,6 +15,7 @@ import { slackInvite } from '@/emails/slackInvite';
 import { partnerBalance } from '@/lib/partners/partners';
 import { welcome } from '@/emails/welcome';
 import { MAX_NOTE_LENGTH } from '@/lib/admin/notes';
+import * as eventLog from '@/lib/history/eventLog';
 import * as invites from '@/lib/volunteers/invites';
 import * as monitoring from '@/lib/monitoring/reportHandled';
 import { staleRead } from '@/test/mocks/wrappers';
@@ -1313,6 +1314,106 @@ describe('joinThroughPartner', () => {
 			expect.objectContaining({ type: 'partner_joined' }),
 			expect.objectContaining({ type: 'email_failed' }),
 		]);
+	});
+});
+
+/**
+ * Writers on one email are serialised by a transaction-scoped advisory lock
+ * (docs/adr/0021). PGlite is one session, so two transactions cannot be
+ * staged against each other (docs/testing.md) and advisory locks do not
+ * exclude within a session: a `Promise.all` here interleaves both writers
+ * and shows nothing. So the tests prove the lock is held while each writer
+ * works, and that each order of arrival leaves one live row.
+ */
+describe('writers on one email', () => {
+	const ada = { name: 'Ada Lovelace', email: 'ada@example.test' };
+	const live = ['waitlisted', 'coffee_invited', 'member'];
+	const liveRows = async () =>
+		(await db().select().from(membershipApplication)).filter((row) =>
+			live.includes(row.status),
+		);
+	const advisoryLocks = async () =>
+		(
+			await db().execute(
+				sql`select 1 from pg_locks where locktype = 'advisory' and granted`,
+			)
+		).rowCount ?? 0;
+
+	test('a waitlist submit holds the email lock while it writes', async () => {
+		expect(await advisoryLocks()).toBe(0);
+		const held: number[] = [];
+		const claim = vi
+			.spyOn(invites, 'claimInvite')
+			.mockImplementation(async () => {
+				held.push(await advisoryLocks());
+				return null;
+			});
+
+		try {
+			await submit(ada, 'a-claim-token');
+		} finally {
+			claim.mockRestore();
+		}
+
+		expect(held).toEqual([1]);
+		expect(await advisoryLocks()).toBe(0);
+	});
+
+	test('a partner join holds the email lock while it writes', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 1 });
+		const held: number[] = [];
+		const record = vi
+			.spyOn(eventLog, 'recordEvent')
+			.mockImplementation(async () => {
+				held.push(await advisoryLocks());
+			});
+
+		try {
+			await joinThroughPartner(ada, stsd.code);
+		} finally {
+			record.mockRestore();
+		}
+
+		expect(held[0]).toBe(1);
+		expect(await advisoryLocks()).toBe(0);
+	});
+
+	test('a submit that follows a partner join is a duplicate', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 2 });
+
+		await joinThroughPartner(ada, stsd.code);
+		await expect(submit(ada, null)).resolves.toEqual({ kind: 'duplicate' });
+
+		expect(await liveRows()).toHaveLength(1);
+	});
+
+	test('a partner join that follows a submit promotes it', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 2 });
+
+		await submit(ada, null);
+		await expect(joinThroughPartner(ada, stsd.code)).resolves.toMatchObject({
+			kind: 'joined',
+			promoted: true,
+		});
+
+		expect(await liveRows()).toHaveLength(1);
+	});
+
+	test('a second Partner join for the same email spends nothing', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const a = await insertPartner({ grant: 2 });
+		const b = await insertPartner({ grant: 2 });
+
+		await joinThroughPartner(ada, a.code);
+		await expect(joinThroughPartner(ada, b.code)).resolves.toEqual({
+			kind: 'already_member',
+		});
+
+		expect(await partnerBalance(b.id)).toBe(2);
+		expect(await liveRows()).toHaveLength(1);
 	});
 });
 
