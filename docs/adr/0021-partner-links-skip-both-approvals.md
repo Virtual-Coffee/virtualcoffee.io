@@ -36,7 +36,8 @@ application for the same email is promoted and spends a slot; a `withdrawn` or
 `lapsed` one is left as history and a new application is written. Only the
 newest promotable row is promoted; older open rows for the email are closed
 as `withdrawn` so they leave the queue. A Partner's
-vouching outranks an earlier Decline. An email that is already a `member`
+vouching outranks an earlier Decline. A Coffee invite is only an email already sent, so
+promoting a `coffee_invited` application leaves nothing open to close. An email that is already a `member`
 spends nothing.
 
 A disabled or exhausted link shows "this link is no longer active" instead of
