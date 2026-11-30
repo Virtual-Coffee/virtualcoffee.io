@@ -5,7 +5,9 @@ import {
 	membershipApplication,
 	partner,
 	type ApplicationStatus,
+	type MembershipApplication,
 	type Partner,
+	type Transaction,
 } from '@/db';
 import { checkNote } from '@/lib/admin/notes';
 import { sendEmail } from '@/lib/email/transport';
@@ -730,6 +732,142 @@ const PROMOTABLE_STATUSES: ApplicationStatus[] = [
 class PartnerInactive extends Error {}
 
 /**
+ * The helpers below write with `tx.update` + `recordEvent` rather than
+ * `transitionAndRecord()`, which opens its own transaction and so cannot share
+ * the Partner's.
+ */
+
+/** The Partner for `code`, row-locked, or null when unknown, rotated away or disabled. */
+async function lockActivePartner(
+	tx: Transaction,
+	code: string,
+): Promise<Partner | null> {
+	const [held] = await tx
+		.select()
+		.from(partner)
+		.where(eq(partner.code, code))
+		.for('update');
+	return held && held.disabledAt === null ? held : null;
+}
+
+/**
+ * Older open duplicates would sit in the queue beside the new Member; close
+ * them as `withdrawn`. A `declined` one is already closed.
+ */
+async function closeOlderDuplicates(
+	tx: Transaction,
+	existing: MembershipApplication[],
+	keepId: string | undefined,
+	held: Partner,
+	now: Date,
+): Promise<void> {
+	for (const stale of existing) {
+		if (
+			stale.id === keepId ||
+			!PROMOTABLE_STATUSES.includes(stale.status) ||
+			stale.status === 'declined'
+		) {
+			continue;
+		}
+		await tx
+			.update(membershipApplication)
+			.set({ status: 'withdrawn', closedAt: now })
+			.where(eq(membershipApplication.id, stale.id));
+		await recordEvent(
+			applicationSubject(stale.id),
+			{
+				type: 'withdrawn',
+				fromStatus: stale.status,
+				toStatus: 'withdrawn',
+				body: `Closed: the applicant joined through the ${held.name} Partner Link on another application`,
+			},
+			tx,
+		);
+	}
+}
+
+/** Move `promoting` to `member` under `held`; returns its id. */
+async function promoteExisting(
+	tx: Transaction,
+	promoting: MembershipApplication,
+	held: Partner,
+	input: Submission,
+	now: Date,
+): Promise<string> {
+	await tx
+		.update(membershipApplication)
+		.set({
+			status: 'member',
+			source: 'partner_invite',
+			partnerId: held.id,
+			approvedAt: now,
+			closedAt: null,
+			agreedToCocAt: promoting.agreedToCocAt ?? now,
+			// What they just typed wins; a blank keeps the earlier answer.
+			// The email stays: it is how the row was found.
+			name: input.name || promoting.name,
+			pronouns: input.pronouns || promoting.pronouns,
+			githubUsername: input.githubUsername || promoting.githubUsername,
+			journey: input.journey || promoting.journey,
+			codeInterests: input.codeInterests || promoting.codeInterests,
+			virtualCoffee: input.virtualCoffee || promoting.virtualCoffee,
+		})
+		.where(eq(membershipApplication.id, promoting.id));
+	// The Claim Link that produced this row is now complete, as approve() does.
+	if (promoting.inviteId) await completeInvite(promoting.inviteId, tx);
+	await recordEvent(
+		applicationSubject(promoting.id),
+		{
+			type: 'partner_promoted',
+			fromStatus: promoting.status,
+			toStatus: 'member',
+			body: `Promoted from ${STATUS_LABELS[promoting.status].toLowerCase()} through the ${held.name} Partner Link`,
+		},
+		tx,
+	);
+	return promoting.id;
+}
+
+/** A new `member` application under `held`; returns its id. */
+async function insertPartnerMember(
+	tx: Transaction,
+	held: Partner,
+	input: Submission,
+	now: Date,
+): Promise<string> {
+	const [row] = await tx
+		.insert(membershipApplication)
+		.values({
+			name: input.name,
+			email: input.email,
+			pronouns: input.pronouns ?? null,
+			githubUsername: input.githubUsername || null,
+			// The Partner is how they heard; the form does not ask.
+			howDidYouHear: null,
+			journey: input.journey ?? null,
+			codeInterests: input.codeInterests ?? null,
+			virtualCoffee: input.virtualCoffee ?? null,
+			status: 'member',
+			source: 'partner_invite',
+			partnerId: held.id,
+			agreedToCocAt: now,
+			submittedAt: now,
+			approvedAt: now,
+		})
+		.returning({ id: membershipApplication.id });
+	await recordEvent(
+		applicationSubject(row.id),
+		{
+			type: 'partner_joined',
+			toStatus: 'member',
+			body: `Joined through the ${held.name} Partner Link`,
+		},
+		tx,
+	);
+	return row.id;
+}
+
+/**
  * Join as a member through a Partner Link, skipping the Waitlist, the Coffee
  * and `suspectSpam` (docs/adr/0021). The slot is spent last so a refusal rolls
  * the write back; the welcome email follows the commit (docs/adr/0005).
@@ -750,14 +888,8 @@ export async function joinThroughPartner(
 	let written: Written | Exclude<PartnerJoin, { kind: 'joined' }>;
 	try {
 		written = await db().transaction(async (tx) => {
-			const [held] = await tx
-				.select()
-				.from(partner)
-				.where(eq(partner.code, code))
-				.for('update');
-			if (!held || held.disabledAt !== null) {
-				return { kind: 'inactive' } as const;
-			}
+			const held = await lockActivePartner(tx, code);
+			if (!held) return { kind: 'inactive' } as const;
 
 			const existing = await tx
 				.select()
@@ -777,99 +909,10 @@ export async function joinThroughPartner(
 				PROMOTABLE_STATUSES.includes(row.status),
 			);
 
-			// Older open duplicates would sit in the queue beside the new Member;
-			// close them as `withdrawn`, the lifecycle's closed-by-us status.
-			// A `declined` one is already closed.
-			for (const stale of existing) {
-				if (
-					stale.id === promoting?.id ||
-					!PROMOTABLE_STATUSES.includes(stale.status) ||
-					stale.status === 'declined'
-				) {
-					continue;
-				}
-				await tx
-					.update(membershipApplication)
-					.set({ status: 'withdrawn', closedAt: now })
-					.where(eq(membershipApplication.id, stale.id));
-				await recordEvent(
-					applicationSubject(stale.id),
-					{
-						type: 'withdrawn',
-						fromStatus: stale.status,
-						toStatus: 'withdrawn',
-						body: `Closed: the applicant joined through the ${held.name} Partner Link on another application`,
-					},
-					tx,
-				);
-			}
-
-			let applicationId: string;
-			if (promoting) {
-				applicationId = promoting.id;
-				await tx
-					.update(membershipApplication)
-					.set({
-						status: 'member',
-						source: 'partner_invite',
-						partnerId: held.id,
-						approvedAt: now,
-						closedAt: null,
-						agreedToCocAt: promoting.agreedToCocAt ?? now,
-						// What they just typed wins; a blank keeps the earlier answer.
-						// The email stays: it is how the row was found.
-						name: input.name || promoting.name,
-						pronouns: input.pronouns || promoting.pronouns,
-						githubUsername: input.githubUsername || promoting.githubUsername,
-						journey: input.journey || promoting.journey,
-						codeInterests: input.codeInterests || promoting.codeInterests,
-						virtualCoffee: input.virtualCoffee || promoting.virtualCoffee,
-					})
-					.where(eq(membershipApplication.id, promoting.id));
-				// The Claim Link that produced this row is now complete, as approve() does.
-				if (promoting.inviteId) await completeInvite(promoting.inviteId, tx);
-				await recordEvent(
-					applicationSubject(applicationId),
-					{
-						type: 'partner_promoted',
-						fromStatus: promoting.status,
-						toStatus: 'member',
-						body: `Promoted from ${STATUS_LABELS[promoting.status].toLowerCase()} through the ${held.name} Partner Link`,
-					},
-					tx,
-				);
-			} else {
-				const [row] = await tx
-					.insert(membershipApplication)
-					.values({
-						name: input.name,
-						email: input.email,
-						pronouns: input.pronouns ?? null,
-						githubUsername: input.githubUsername || null,
-						// The Partner is how they heard; the form does not ask.
-						howDidYouHear: null,
-						journey: input.journey ?? null,
-						codeInterests: input.codeInterests ?? null,
-						virtualCoffee: input.virtualCoffee ?? null,
-						status: 'member',
-						source: 'partner_invite',
-						partnerId: held.id,
-						agreedToCocAt: now,
-						submittedAt: now,
-						approvedAt: now,
-					})
-					.returning({ id: membershipApplication.id });
-				applicationId = row.id;
-				await recordEvent(
-					applicationSubject(applicationId),
-					{
-						type: 'partner_joined',
-						toStatus: 'member',
-						body: `Joined through the ${held.name} Partner Link`,
-					},
-					tx,
-				);
-			}
+			await closeOlderDuplicates(tx, existing, promoting?.id, held, now);
+			const applicationId = promoting
+				? await promoteExisting(tx, promoting, held, input, now)
+				: await insertPartnerMember(tx, held, input, now);
 
 			const redeemed = await redeem(tx, held.id, applicationId);
 			if (!redeemed.ok) throw new PartnerInactive();
