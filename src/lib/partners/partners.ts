@@ -27,6 +27,10 @@ type Executor = Database | Transaction;
 /** 22 URL-safe characters (128 bits), readable so the link can be copied again. */
 const newCode = () => randomBytes(16).toString('base64url');
 
+/** `sum()` is numeric, which the pg driver returns as a string. */
+const quotaSum = () => sql<string | null>`sum(${partnerQuotaLedger.delta})`;
+const asCount = (total: string | null | undefined) => Number(total ?? 0);
+
 /** How many Partner Links are switched on. */
 export async function activePartnerCount(): Promise<number> {
 	return countRows(partner, isNull(partner.disabledAt));
@@ -35,14 +39,12 @@ export async function activePartnerCount(): Promise<number> {
 /** Remaining quota summed across every Partner whose link is switched on. */
 export async function activePartnerRemaining(): Promise<number> {
 	const [row] = await db()
-		.select({
-			total: sql<string | null>`sum(${partnerQuotaLedger.delta})`,
-		})
+		.select({ total: quotaSum() })
 		.from(partnerQuotaLedger)
 		.innerJoin(partner, eq(partner.id, partnerQuotaLedger.partnerId))
 		.where(isNull(partner.disabledAt));
 
-	return Number(row?.total ?? 0);
+	return asCount(row?.total);
 }
 
 /** Remaining quota: `SUM(delta)`, 0 for a Partner with no rows yet. */
@@ -51,14 +53,11 @@ export async function partnerBalance(
 	executor: Executor = db(),
 ): Promise<number> {
 	const [row] = await executor
-		.select({
-			// `sum()` is numeric, which the pg driver returns as a string.
-			total: sql<string | null>`sum(${partnerQuotaLedger.delta})`,
-		})
+		.select({ total: quotaSum() })
 		.from(partnerQuotaLedger)
 		.where(eq(partnerQuotaLedger.partnerId, partnerId));
 
-	return Number(row?.total ?? 0);
+	return asCount(row?.total);
 }
 
 export type CreatedPartner =
@@ -261,7 +260,7 @@ export async function listPartners(): Promise<PartnerRow[]> {
 	const balances = db()
 		.select({
 			partnerId: partnerQuotaLedger.partnerId,
-			total: sql<string>`sum(${partnerQuotaLedger.delta})`.as('total'),
+			total: quotaSum().as('total'),
 		})
 		.from(partnerQuotaLedger)
 		.groupBy(partnerQuotaLedger.partnerId)
@@ -278,7 +277,7 @@ export async function listPartners(): Promise<PartnerRow[]> {
 
 	return rows.map((row) => ({
 		...row.partner,
-		remaining: Number(row.total ?? 0),
+		remaining: asCount(row.total),
 	}));
 }
 
