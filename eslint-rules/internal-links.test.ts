@@ -55,6 +55,7 @@ test('e-mail templates are exempt, since a mail client needs absolute URLs', asy
 	const page = await eslint.calculateConfigForFile('src/app/page.tsx');
 	const email = await eslint.calculateConfigForFile('src/emails/welcome.tsx');
 
-	expect(page.rules['vc/internal-links']).toBeDefined();
-	expect(email.rules['vc/internal-links']).toBeUndefined();
+	expect(page?.rules?.['vc/internal-links']).toBeDefined();
+	expect(email).toBeDefined();
+	expect(email?.rules?.['vc/internal-links']).toBeUndefined();
 });
