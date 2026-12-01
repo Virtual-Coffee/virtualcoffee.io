@@ -142,7 +142,7 @@ async function groupSponsors(response: SponsorsResponse) {
 							// as HTML, so it goes through the one allowlist like every
 							// other HTML path in the app.
 							descriptionHTML: entity.descriptionHTML
-								? await sanitizeHtml(entity.descriptionHTML)
+								? sanitizeHtml(entity.descriptionHTML)
 								: entity.descriptionHTML,
 							// Overrides are authored here and reviewed like any other
 							// code, so they are applied after sanitizing -- the allowlist
