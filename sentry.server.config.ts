@@ -8,5 +8,6 @@ Sentry.init({
 	environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
 	dataCollection,
 	tracesSampleRate: process.env.NODE_ENV === 'development' ? 1 : 0.25,
+	includeLocalVariables: true,
 	beforeSend: withoutPiiFrameVars,
 });
