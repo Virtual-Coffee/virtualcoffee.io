@@ -137,8 +137,8 @@ const withMDX = createMDX({
 // Outermost so Sentry sees the final config. Source maps upload after the
 // Turbopack build (`runAfterProductionCompile`) and only when
 // SENTRY_AUTH_TOKEN is set, which is Netlify's build env and nowhere else;
-// the generated maps are deleted from .next afterwards. `tunnelRoute` adds a
-// rewrite so browser events go through the site instead of straight to
+// the generated maps are deleted from .next afterwards. `tunnelRoute` points
+// browser events at src/app/monitoring/route.ts instead of straight to
 // sentry.io, the same reasoning as the Plausible proxy in netlify.toml.
 export default withSentryConfig(withMDX(nextConfig), {
 	org: 'virtual-coffee-nw',
