@@ -26,6 +26,7 @@ const valid = {
 	name: 'Ada Lovelace',
 	email: 'ada@example.test',
 	agree: 'agree',
+	interaction: '12,2,0,0',
 };
 
 async function submit(fields: Record<string, string>) {
@@ -103,6 +104,30 @@ describe('submitMembershipApplication', () => {
 			'notification_failed',
 		);
 	});
+
+	test.each([
+		['absent', undefined],
+		['all zero', '0,0,0,0'],
+		['unparseable', 'garbage'],
+	])(
+		'a submission with %s interaction evidence is quarantined with no Slack post',
+		async (_label, interaction) => {
+			const { interaction: _typed, ...fields } = valid;
+			const row = await submit(
+				interaction ? { ...fields, interaction } : fields,
+			);
+
+			expect(row.status).toBe('suspected_spam');
+			expect(notifySlack).not.toHaveBeenCalled();
+			const events = await applicationEvents(row.id);
+			expect(events).toContainEqual(
+				expect.objectContaining({
+					type: 'flagged_as_spam',
+					body: 'No typing or pointer activity on the form',
+				}),
+			);
+		},
+	);
 
 	test('a repeat from a quarantined email writes nothing more and looks like a signup', async () => {
 		const fields = {

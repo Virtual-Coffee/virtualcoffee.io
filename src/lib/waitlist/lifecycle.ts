@@ -498,6 +498,8 @@ export type Submission = {
 	journey?: string;
 	codeInterests?: string;
 	virtualCoffee?: string;
+	/** Typing, pointer, paste and input events the form saw; 0 is none. */
+	interaction: number;
 };
 
 export type Submitted =
@@ -511,9 +513,15 @@ export type Submitted =
 	| { kind: 'duplicate' }
 	| { kind: 'quarantined-repeat' };
 
+const SIGNAL_BODIES = {
+	name: 'Name looks machine-generated',
+	email: 'Email looks like a Gmail dot-trick address',
+	interaction: 'No typing or pointer activity on the form',
+} as const;
+
 /**
  * A new application from `/join`, on the Waitlist — or in Quarantine when
- * `suspectSpam` flags the name or email, unless a Claim Link was redeemed. The
+ * `suspectSpam` flags the name, email or interaction, unless a Claim Link was redeemed. The
  * Slack announcement is the caller's, after this returns (docs/adr/0005).
  */
 export async function submit(
@@ -625,10 +633,7 @@ export async function submit(
 				applicationSubject(row.id),
 				{
 					type: 'flagged_as_spam',
-					body:
-						signal === 'name'
-							? 'Name looks machine-generated'
-							: 'Email looks like a Gmail dot-trick address',
+					body: SIGNAL_BODIES[signal],
 				},
 				tx,
 			);
