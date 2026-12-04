@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { z } from 'zod';
 
 import { fieldErrors, formDataWith, staleFormState } from '@/test/forms';
@@ -92,6 +92,30 @@ describe('intake', () => {
 			});
 
 			expect((await run(valid())).ok).toBe(true);
+		});
+
+		describe('a tunnel origin forwarded to localhost', () => {
+			const tunnelled = (tunnel: string | undefined) => {
+				vi.stubEnv('NETLIFY_TUNNEL', tunnel);
+				onTestFinished(() => {
+					vi.unstubAllEnvs();
+				});
+				requestHeaders.current = new Headers({
+					host: 'localhost:9000',
+					'x-forwarded-host': 'localhost:9000',
+					origin: 'https://abc123.netlify.live',
+				});
+			};
+
+			test('is accepted under pnpm dev:tunnel', async () => {
+				tunnelled('1');
+				expect((await run(valid())).ok).toBe(true);
+			});
+
+			test('is dropped otherwise', async () => {
+				tunnelled(undefined);
+				expect(await redirected(valid())).toMatchObject(redirectTo(THANKS));
+			});
 		});
 
 		test("the site's own URL is accepted when the host is rewritten", async () => {

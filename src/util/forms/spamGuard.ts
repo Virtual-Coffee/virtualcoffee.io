@@ -113,8 +113,9 @@ function verifyTimestamp(
  * dropped like the honeypot (docs/adr/0017).
  *
  * The origin must match the host the request arrived on (which covers deploy
- * previews and dev tunnels) or the site's own URL (which covers a proxy that
- * rewrites the host).
+ * previews) or the site's own URL (which covers a proxy that rewrites the
+ * host). `pnpm dev:tunnel` forwards to localhost, so a `*.netlify.live` origin
+ * is accepted behind the same gate as `devTunnelOrigins` in next.config.mjs.
  */
 export async function checkOrigin(): Promise<boolean> {
 	const requestHeaders = await headers();
@@ -130,7 +131,11 @@ export async function checkOrigin(): Promise<boolean> {
 
 	const requestHost =
 		requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host');
-	return originHost === requestHost || originHost === new URL(siteUrl()).host;
+	if (originHost === requestHost || originHost === new URL(siteUrl()).host)
+		return true;
+	return (
+		process.env.NETLIFY_TUNNEL === '1' && originHost.endsWith('.netlify.live')
+	);
 }
 
 /**
