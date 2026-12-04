@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 
-import { db, partner, partnerQuotaLedger } from '@/db';
+import { db, partner, partnerEvent, partnerQuotaLedger } from '@/db';
 import { partnerBalance } from '@/lib/partners/partners';
 import { joinThroughPartner } from '@/lib/waitlist/lifecycle';
 import { insertApplication, insertPartner } from '@/test/db/fixtures';
@@ -34,6 +34,18 @@ async function ledgerOf(partnerId: string) {
 		})
 		.from(partnerQuotaLedger)
 		.where(eq(partnerQuotaLedger.partnerId, partnerId));
+}
+
+async function eventsOf(partnerId: string) {
+	return db()
+		.select({
+			type: partnerEvent.type,
+			body: partnerEvent.body,
+			actorUserId: partnerEvent.actorUserId,
+		})
+		.from(partnerEvent)
+		.where(eq(partnerEvent.partnerId, partnerId))
+		.orderBy(partnerEvent.createdAt, partnerEvent.id);
 }
 
 const failure = z.object({ ok: z.literal(false), message: z.string() });
@@ -126,6 +138,31 @@ describe('rotatePartnerLink', () => {
 		expect(after.code).not.toBe(code);
 	});
 
+	test('records the session user and the trimmed reason', async () => {
+		const actor = await signInAs('partner_manager');
+		const { id } = await insertPartner({ grant: 1 });
+
+		await rotatePartnerLink(id, '  Leaked in a channel ');
+
+		await expect(eventsOf(id)).resolves.toEqual([
+			{
+				type: 'link_rotated',
+				body: 'Leaked in a channel',
+				actorUserId: actor.userId,
+			},
+		]);
+	});
+
+	test('refuses a reason over 500 characters and changes nothing', async () => {
+		const { id, code } = await insertPartner({ grant: 1 });
+
+		await expect(rotatePartnerLink(id, 'x'.repeat(501))).resolves.toEqual(
+			expect.schemaMatching(failure),
+		);
+		expect((await partnerRow(id)).code).toBe(code);
+		await expect(eventsOf(id)).resolves.toEqual([]);
+	});
+
 	test('an unknown or malformed id is a soft failure', async () => {
 		const gone = {
 			ok: false,
@@ -155,6 +192,23 @@ describe('setPartnerDisabled', () => {
 			message: 'Link enabled.',
 		});
 		expect((await partnerRow(id)).disabledAt).toBeNull();
+	});
+
+	test('records the session user and the reason on a disable', async () => {
+		const actor = await signInAs('partner_manager');
+		const { id } = await insertPartner({ grant: 1 });
+
+		await setPartnerDisabled(id, true, 'Cohort finished');
+		await setPartnerDisabled(id, false);
+
+		await expect(eventsOf(id)).resolves.toEqual([
+			{
+				type: 'link_disabled',
+				body: 'Cohort finished',
+				actorUserId: actor.userId,
+			},
+			{ type: 'link_enabled', body: null, actorUserId: actor.userId },
+		]);
 	});
 
 	test('an unknown id is a soft failure', async () => {

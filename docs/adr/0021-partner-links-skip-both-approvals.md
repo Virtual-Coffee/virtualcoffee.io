@@ -53,7 +53,9 @@ the welcome email.
 - A Partner Member never attends a Coffee before joining Slack. The Partner
   Quota is the only limit on how many arrive this way.
 - A Decline can be undone by anyone holding a Partner Link. Disabling or
-  rotating the link is the remedy when a link leaks.
+  rotating the link is the remedy when a link leaks. Creating, rotating,
+  disabling and re-enabling a link are recorded in the Partner's History
+  (`partner_event`), with the maintainer and an optional reason.
 - A waitlist submit and a Partner join for one email take the same
   transaction-scoped advisory lock (`hashtext(lower(email))`) before their
   duplicate check, so concurrent writers leave one live application and spend

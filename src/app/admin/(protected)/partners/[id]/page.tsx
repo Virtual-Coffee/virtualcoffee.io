@@ -6,7 +6,7 @@ import { requirePermission, sessionCan } from '@/lib/access/adminAccess';
 import {
 	getPartner,
 	partnerBalance,
-	partnerLedger,
+	partnerHistory,
 	redeemersFor,
 } from '@/lib/partners/partners';
 import { Breadcrumb, formatDateTime, ReadOnlyNotice } from '../../presentation';
@@ -18,7 +18,7 @@ import {
 	RotateLinkButton,
 } from '../partnerControls';
 import {
-	LEDGER_LABELS,
+	historyTitle,
 	PartnerStateBadge,
 	partnerLinkUrl,
 	WelcomeStatusBadge,
@@ -46,9 +46,9 @@ export default async function PartnerDetailPage({
 	const partner = await getPartner(id);
 	if (!partner) notFound();
 
-	const [remaining, ledger, redeemers] = await Promise.all([
+	const [remaining, history, redeemers] = await Promise.all([
 		partnerBalance(partner.id),
-		partnerLedger(partner.id),
+		partnerHistory(partner.id),
 		redeemersFor(partner.id),
 	]);
 
@@ -119,19 +119,29 @@ export default async function PartnerDetailPage({
 						</div>
 					)}
 
-					<h2 className="h6 text-body-secondary mt-4 mb-3">Quota history</h2>
+					<h2 className="h6 text-body-secondary mt-4 mb-3">History</h2>
 					<ol className="list-unstyled mb-0">
-						{ledger.map((entry) => (
-							<li key={entry.id} className="border-bottom py-2">
-								<div className="d-flex justify-content-between gap-3">
-									<span>{LEDGER_LABELS[entry.reason]}</span>
-									<span
-										className={
-											entry.delta > 0 ? 'text-success' : 'text-body-secondary'
-										}
-									>
-										{entry.delta > 0 ? `+${entry.delta}` : entry.delta}
-									</span>
+						{history.map((entry) => (
+							<li
+								key={`${entry.kind}-${entry.id}`}
+								className="border-bottom py-2"
+							>
+								<div>
+									{historyTitle(entry)}
+									{entry.kind === 'quota' &&
+										entry.reason === 'redeem' &&
+										entry.redeemerName && (
+											<>
+												{': '}
+												{canOpenApplications && entry.applicationId ? (
+													<Link href={`/admin/waitlist/${entry.applicationId}`}>
+														{entry.redeemerName}
+													</Link>
+												) : (
+													entry.redeemerName
+												)}
+											</>
+										)}
 								</div>
 								{entry.body && (
 									<div className="text-body-secondary small">{entry.body}</div>
@@ -139,18 +149,6 @@ export default async function PartnerDetailPage({
 								<div className="text-body-secondary small">
 									{formatDateTime(entry.createdAt)}
 									{entry.actorName && ` · ${entry.actorName}`}
-									{entry.applicationId && entry.redeemerName && (
-										<>
-											{' · '}
-											{canOpenApplications ? (
-												<Link href={`/admin/waitlist/${entry.applicationId}`}>
-													{entry.redeemerName}
-												</Link>
-											) : (
-												entry.redeemerName
-											)}
-										</>
-									)}
 								</div>
 							</li>
 						))}

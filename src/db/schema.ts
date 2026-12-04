@@ -761,8 +761,41 @@ export const partnerQuotaLedger = pgTable(
 	],
 );
 
+export const partnerEventType = pgEnum('partner_event_type', [
+	'created',
+	'link_rotated',
+	'link_disabled',
+	'link_enabled',
+]);
+
+/**
+ * A Partner's History: what happened to its link. Quota movements are ledger
+ * rows already and are not repeated here. No status columns, like
+ * `volunteer_event`.
+ */
+export const partnerEvent = pgTable(
+	'partner_event',
+	{
+		id: uuid('id').primaryKey().$defaultFn(newId),
+		partnerId: uuid('partner_id')
+			.notNull()
+			.references(() => partner.id, { onDelete: 'cascade' }),
+		actorUserId: text('actor_user_id').references(() => user.id, {
+			onDelete: 'set null',
+		}),
+		type: partnerEventType('type').notNull(),
+		/** The maintainer's reason for a rotation or a disable. */
+		body: text('body'),
+		createdAt: timestamp('created_at', { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => [index('partner_event_partner_id_idx').on(table.partnerId)],
+);
+
 export type Partner = typeof partner.$inferSelect;
 export type PartnerQuotaMovement = typeof partnerQuotaLedger.$inferSelect;
+export type PartnerEventType = (typeof partnerEventType.enumValues)[number];
 
 export type MembershipApplication = typeof membershipApplication.$inferSelect;
 export type NewMembershipApplication =

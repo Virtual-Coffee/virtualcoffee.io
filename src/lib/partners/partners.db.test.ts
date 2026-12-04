@@ -1,7 +1,8 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
-import { db } from '@/db';
+import { db, partnerEvent } from '@/db';
 import { recordEvent } from '@/lib/history/eventLog';
 import { applicationSubject } from '@/lib/waitlist/applications';
 import {
@@ -19,12 +20,25 @@ import {
 	listPartners,
 	partnerBalance,
 	partnerForCode,
+	partnerHistory,
 	partnerLedger,
 	redeem,
 	redeemersFor,
 	rotateCode,
 	setDisabled,
 } from './partners';
+
+async function events(partnerId: string) {
+	return db()
+		.select({
+			type: partnerEvent.type,
+			body: partnerEvent.body,
+			actorUserId: partnerEvent.actorUserId,
+		})
+		.from(partnerEvent)
+		.where(eq(partnerEvent.partnerId, partnerId))
+		.orderBy(partnerEvent.createdAt, partnerEvent.id);
+}
 
 /** Redeem in its own transaction; production callers hold the Partner's row lock. */
 async function redeemFor(partnerId: string) {
@@ -52,6 +66,9 @@ describe('createPartner', () => {
 		});
 		if (!created.ok) return;
 		expect(await partnerBalance(created.partner.id)).toBe(25);
+		expect(await events(created.partner.id)).toEqual([
+			{ type: 'created', body: null, actorUserId: id },
+		]);
 	});
 
 	test.each([0, -3, 1.5, Number.NaN])(
@@ -158,7 +175,7 @@ describe('balance and adjustQuota', () => {
 describe('rotateCode', () => {
 	test('the new code resolves and the old one does not', async () => {
 		const { id, code } = await insertPartner({ grant: 2 });
-		const rotated = await rotateCode(id);
+		const rotated = await rotateCode(id, null);
 
 		expect(rotated).toEqual({ ok: true, code: expect.any(String) });
 		if (!rotated.ok) return;
@@ -170,10 +187,28 @@ describe('rotateCode', () => {
 		});
 	});
 
-	test('reports an unknown Partner', async () => {
+	test('records who rotated it and why, a blank reason as none', async () => {
+		const { id } = await insertPartner({ grant: 1 });
+		const actor = await insertUser();
+
+		await rotateCode(id, actor.id, '  Posted in a public channel ');
+		await rotateCode(id, actor.id, '   ');
+
+		expect(await events(id)).toEqual([
+			{
+				type: 'link_rotated',
+				body: 'Posted in a public channel',
+				actorUserId: actor.id,
+			},
+			{ type: 'link_rotated', body: null, actorUserId: actor.id },
+		]);
+	});
+
+	test('reports an unknown Partner and records nothing', async () => {
 		await expect(
-			rotateCode('018f0000-0000-7000-8000-000000000000'),
+			rotateCode('018f0000-0000-7000-8000-000000000000', null),
 		).resolves.toEqual({ ok: false, reason: 'not_found' });
+		await expect(db().select().from(partnerEvent)).resolves.toEqual([]);
 	});
 });
 
@@ -193,7 +228,7 @@ describe('setDisabled and partnerForCode', () => {
 	test('disabling switches the link off and enabling brings it back, code and ledger intact', async () => {
 		const { id, code } = await insertPartner({ grant: 4 });
 
-		await expect(setDisabled(id, true)).resolves.toEqual({ ok: true });
+		await expect(setDisabled(id, true, null)).resolves.toEqual({ ok: true });
 		await expect(partnerForCode(code)).resolves.toMatchObject({
 			partner: { disabledAt: expect.any(Date) },
 			remaining: 4,
@@ -201,13 +236,38 @@ describe('setDisabled and partnerForCode', () => {
 		});
 		expect(await activePartnerCount()).toBe(0);
 
-		await expect(setDisabled(id, false)).resolves.toEqual({ ok: true });
+		await expect(setDisabled(id, false, null)).resolves.toEqual({ ok: true });
 		await expect(partnerForCode(code)).resolves.toMatchObject({
 			partner: { disabledAt: null },
 			remaining: 4,
 			active: true,
 		});
 		expect(await activePartnerCount()).toBe(1);
+	});
+
+	test('records each change with its actor, and the reason only on a disable', async () => {
+		const { id } = await insertPartner({ grant: 1 });
+		const actor = await insertUser();
+
+		await setDisabled(id, true, actor.id, ' Leaked ');
+		await setDisabled(id, false, actor.id, 'ignored on enable');
+
+		expect(await events(id)).toEqual([
+			{ type: 'link_disabled', body: 'Leaked', actorUserId: actor.id },
+			{ type: 'link_enabled', body: null, actorUserId: actor.id },
+		]);
+	});
+
+	test('a call that changes nothing writes nothing', async () => {
+		const { id } = await insertPartner({ grant: 1 });
+
+		await setDisabled(id, false, null);
+		await setDisabled(id, true, null);
+		await setDisabled(id, true, null, 'again');
+
+		expect(await events(id)).toEqual([
+			{ type: 'link_disabled', body: null, actorUserId: null },
+		]);
 	});
 
 	test('sums remaining quota across active Partners only', async () => {
@@ -230,8 +290,41 @@ describe('setDisabled and partnerForCode', () => {
 
 	test('reports an unknown Partner', async () => {
 		await expect(
-			setDisabled('018f0000-0000-7000-8000-000000000000', true),
+			setDisabled('018f0000-0000-7000-8000-000000000000', true, null),
 		).resolves.toEqual({ ok: false, reason: 'not_found' });
+	});
+});
+
+describe('partnerHistory', () => {
+	test('merges quota movements and link events newest first, Created last', async () => {
+		const actor = await insertUser({ name: 'Grace' });
+		const created = await createPartner({
+			name: 'STSD',
+			initialGrant: 3,
+			actorUserId: actor.id,
+		});
+		if (!created.ok) throw new Error('create failed');
+		const { id } = created.partner;
+		const ada = await insertApplication({ name: 'Ada', status: 'member' });
+		await db().transaction((tx) => redeem(tx, id, ada.id));
+		await rotateCode(id, actor.id);
+		await setDisabled(id, true, actor.id, 'Leaked');
+
+		const rows = await partnerHistory(id);
+
+		expect(
+			rows.map((row) => [
+				row.kind,
+				row.kind === 'event' ? row.type : row.reason,
+			]),
+		).toEqual([
+			['event', 'link_disabled'],
+			['event', 'link_rotated'],
+			['quota', 'redeem'],
+			['quota', 'grant'],
+			['event', 'created'],
+		]);
+		expect(rows[0]).toMatchObject({ body: 'Leaked', actorName: 'Grace' });
 	});
 });
 

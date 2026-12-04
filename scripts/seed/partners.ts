@@ -1,4 +1,5 @@
 import { recordEvent } from '@/lib/history/eventLog';
+import { partnerSubject } from '@/lib/partners/partners';
 import {
 	insertApplication,
 	insertPartner,
@@ -19,6 +20,28 @@ export async function seedPartners() {
 		code: 'seed-partner-stsd',
 		createdByUserId: PARTNER_MANAGER.id,
 		grant: 10,
+	});
+	await recordEvent(partnerSubject(live.id), {
+		type: 'created',
+		actorUserId: PARTNER_MANAGER.id,
+		createdAt: daysAgo(10),
+	});
+	await recordEvent(partnerSubject(live.id), {
+		type: 'link_rotated',
+		actorUserId: PARTNER_MANAGER.id,
+		body: 'Link was posted in a public channel',
+		createdAt: daysAgo(5),
+	});
+	await recordEvent(partnerSubject(live.id), {
+		type: 'link_disabled',
+		actorUserId: PARTNER_MANAGER.id,
+		body: 'Paused while the cohort was confirmed',
+		createdAt: daysAgo(7),
+	});
+	await recordEvent(partnerSubject(live.id), {
+		type: 'link_enabled',
+		actorUserId: PARTNER_MANAGER.id,
+		createdAt: daysAgo(6),
 	});
 	await partnerLedgerRow({
 		partnerId: live.id,
@@ -82,11 +105,22 @@ export async function seedPartners() {
 		createdAt: daysAgo(1),
 	});
 
-	await insertPartner({
+	const closed = await insertPartner({
 		name: 'Open Roots',
 		code: 'seed-partner-open-roots',
 		createdByUserId: ADMIN.id,
 		disabledAt: daysAgo(2),
 		grant: 3,
+	});
+	await recordEvent(partnerSubject(closed.id), {
+		type: 'created',
+		actorUserId: ADMIN.id,
+		createdAt: daysAgo(8),
+	});
+	await recordEvent(partnerSubject(closed.id), {
+		type: 'link_disabled',
+		actorUserId: ADMIN.id,
+		body: 'Cohort finished',
+		createdAt: daysAgo(2),
 	});
 }

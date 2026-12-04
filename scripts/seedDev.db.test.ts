@@ -53,6 +53,7 @@ const ENUM_COLUMNS: Record<string, { table: PgTable; column: string }[]> = {
 		{ table: schema.coffeeTableGroupRequest, column: 'status' },
 	],
 	submission_event_type: [{ table: schema.submissionEvent, column: 'type' }],
+	partner_event_type: [{ table: schema.partnerEvent, column: 'type' }],
 	volunteer_event_type: [{ table: schema.volunteerEvent, column: 'type' }],
 };
 

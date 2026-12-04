@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "443a5f35-4366-4c26-964c-68287f3ae578",
+  "id": "fb21f435-25fa-40bc-a62b-c97eb9d18215",
   "prevIds": [
     "d08671cf-cdda-42bd-8b16-9643fd911df1"
   ],
@@ -82,6 +82,17 @@
         "slack"
       ],
       "name": "invite_token_purpose",
+      "entityType": "enums",
+      "schema": "public"
+    },
+    {
+      "values": [
+        "created",
+        "link_rotated",
+        "link_disabled",
+        "link_enabled"
+      ],
+      "name": "partner_event_type",
       "entityType": "enums",
       "schema": "public"
     },
@@ -201,6 +212,12 @@
     {
       "isRlsEnabled": false,
       "name": "partner",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "partner_event",
       "entityType": "tables",
       "schema": "public"
     },
@@ -1851,6 +1868,84 @@
       "name": "id",
       "entityType": "columns",
       "schema": "public",
+      "table": "partner_event"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "partner_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "partner_event"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "actor_user_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "partner_event"
+    },
+    {
+      "type": "partner_event_type",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "type",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "partner_event"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "body",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "partner_event"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "partner_event"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
       "table": "partner_quota_ledger"
     },
     {
@@ -3415,6 +3510,27 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "partner_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "partner_event_partner_id_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "partner_event"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "application_id",
           "isExpression": false,
           "asc": true,
@@ -3939,6 +4055,40 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "partner_event_partner_id_partner_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "partner_event"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "actor_user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "partner_event_actor_user_id_user_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "partner_event"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "partner_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "partner",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
       "onDelete": "RESTRICT",
       "name": "partner_quota_ledger_partner_id_partner_id_fkey",
       "entityType": "fks",
@@ -4298,6 +4448,16 @@
       "name": "partner_pkey",
       "schema": "public",
       "table": "partner",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "partner_event_pkey",
+      "schema": "public",
+      "table": "partner_event",
       "entityType": "pks"
     },
     {

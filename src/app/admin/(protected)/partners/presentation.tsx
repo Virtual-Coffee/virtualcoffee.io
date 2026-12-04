@@ -1,13 +1,25 @@
-import type { PartnerQuotaMovement } from '@/db';
-import type { WelcomeOutcome } from '@/lib/partners/partners';
+import type {
+	PartnerHistoryRow,
+	WelcomeOutcome,
+} from '@/lib/partners/partners';
+import { eventLabel } from '@/lib/history/eventLabels';
 import { siteUrl } from '@/util/url.server';
 
-/** What a ledger movement was, as a word rather than an enum value. */
-export const LEDGER_LABELS: Record<PartnerQuotaMovement['reason'], string> = {
-	grant: 'Granted',
-	adjust: 'Adjusted',
-	redeem: 'Used by a member',
-};
+const signed = (delta: number) => (delta > 0 ? `+${delta}` : `${delta}`);
+
+/** The History line's title; a redeem's name is rendered beside it, as a link. */
+export function historyTitle(row: PartnerHistoryRow): string {
+	if (row.kind === 'event') return eventLabel(row.type, 'badge');
+
+	switch (row.reason) {
+		case 'grant':
+			return `Quota Granted: ${signed(row.delta)}`;
+		case 'adjust':
+			return `Quota Adjusted: ${signed(row.delta)}`;
+		case 'redeem':
+			return 'Member Signup';
+	}
+}
 
 export function PartnerStateBadge({ disabledAt }: { disabledAt: Date | null }) {
 	return disabledAt ? (

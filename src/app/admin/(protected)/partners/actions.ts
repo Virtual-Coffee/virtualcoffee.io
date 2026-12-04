@@ -62,15 +62,34 @@ export async function createPartner(
 	return { ok: true, message: `${created.partner.name} added.` };
 }
 
+const reasonSchema = z
+	.string()
+	.trim()
+	.max(500, 'Keep the reason under 500 characters.')
+	.optional();
+
 /** The old link stops working at once, so the page asks first. */
 export async function rotatePartnerLink(
 	partnerId: string,
+	reason?: string,
 ): Promise<ActionResult> {
-	await requirePermission('partners', 'manage');
+	const session = await requirePermission('partners', 'manage');
 
 	if (!isId(partnerId)) return { ok: false, message: GONE };
 
-	const rotated = await rotateCode(partnerId);
+	const parsed = reasonSchema.safeParse(reason);
+	if (!parsed.success) {
+		return {
+			ok: false,
+			message: parsed.error.issues[0]?.message ?? 'Please check the form.',
+		};
+	}
+
+	const rotated = await rotateCode(
+		partnerId,
+		await actorId(session.user.id),
+		parsed.data,
+	);
 	if (!rotated.ok) return { ok: false, message: GONE };
 
 	revalidate(partnerId);
@@ -83,12 +102,26 @@ export async function rotatePartnerLink(
 export async function setPartnerDisabled(
 	partnerId: string,
 	disabled: boolean,
+	reason?: string,
 ): Promise<ActionResult> {
-	await requirePermission('partners', 'manage');
+	const session = await requirePermission('partners', 'manage');
 
 	if (!isId(partnerId)) return { ok: false, message: GONE };
 
-	const result = await setDisabled(partnerId, disabled);
+	const parsed = reasonSchema.safeParse(reason);
+	if (!parsed.success) {
+		return {
+			ok: false,
+			message: parsed.error.issues[0]?.message ?? 'Please check the form.',
+		};
+	}
+
+	const result = await setDisabled(
+		partnerId,
+		disabled,
+		await actorId(session.user.id),
+		parsed.data,
+	);
 	if (!result.ok) return { ok: false, message: GONE };
 
 	revalidate(partnerId);

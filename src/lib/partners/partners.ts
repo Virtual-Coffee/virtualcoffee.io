@@ -16,6 +16,12 @@ import {
 } from '@/db';
 import { isId } from '@/db/ids';
 import { countRows } from '@/lib/admin/pagedList';
+import {
+	history,
+	recordEvent,
+	type HistoryEntry,
+	type PartnerSubject,
+} from '@/lib/history/eventLog';
 
 /**
  * Partners and their quota. Every write to `partner` and
@@ -30,6 +36,14 @@ const newCode = () => randomBytes(16).toString('base64url');
 /** `sum()` is numeric, which the pg driver returns as a string. */
 const quotaSum = () => sql<string | null>`sum(${partnerQuotaLedger.delta})`;
 const asCount = (total: string | null | undefined) => Number(total ?? 0);
+
+/** The Subject a Partner's link changes are recorded and read against. */
+export function partnerSubject(id: string): PartnerSubject {
+	return { kind: 'partner', id };
+}
+
+/** A blank reason is no reason. */
+const cleanReason = (reason?: string | null) => reason?.trim() || null;
 
 /** How many Partner Links are switched on. */
 export async function activePartnerCount(): Promise<number> {
@@ -88,6 +102,12 @@ export async function createPartner(input: {
 			})
 			.returning();
 
+		await recordEvent(
+			partnerSubject(row.id),
+			{ type: 'created', actorUserId: input.actorUserId },
+			tx,
+		);
+
 		await tx.insert(partnerQuotaLedger).values({
 			partnerId: row.id,
 			delta: input.initialGrant,
@@ -104,30 +124,69 @@ export type Rotated =
 	{ ok: true; code: string } | { ok: false; reason: 'not_found' };
 
 /** Replace the code; the old one stops resolving at once. */
-export async function rotateCode(partnerId: string): Promise<Rotated> {
-	const [row] = await db()
-		.update(partner)
-		.set({ code: newCode(), updatedAt: new Date() })
-		.where(eq(partner.id, partnerId))
-		.returning({ code: partner.code });
+export async function rotateCode(
+	partnerId: string,
+	actorUserId: string | null,
+	reason?: string | null,
+): Promise<Rotated> {
+	return db().transaction(async (tx) => {
+		const [row] = await tx
+			.update(partner)
+			.set({ code: newCode(), updatedAt: new Date() })
+			.where(eq(partner.id, partnerId))
+			.returning({ code: partner.code });
+		if (!row) return { ok: false, reason: 'not_found' } as const;
 
-	return row
-		? { ok: true, code: row.code }
-		: { ok: false, reason: 'not_found' };
+		await recordEvent(
+			partnerSubject(partnerId),
+			{ type: 'link_rotated', actorUserId, body: cleanReason(reason) },
+			tx,
+		);
+
+		return { ok: true, code: row.code } as const;
+	});
 }
 
-/** Switch the link off or on; keeps the code and the ledger. */
+/**
+ * Switch the link off or on; keeps the code and the ledger. A call that
+ * changes nothing writes nothing, History included. `reason` is kept only
+ * when disabling.
+ */
 export async function setDisabled(
 	partnerId: string,
 	disabled: boolean,
+	actorUserId: string | null,
+	reason?: string | null,
 ): Promise<{ ok: true } | { ok: false; reason: 'not_found' }> {
-	const [row] = await db()
-		.update(partner)
-		.set({ disabledAt: disabled ? new Date() : null, updatedAt: new Date() })
-		.where(eq(partner.id, partnerId))
-		.returning({ id: partner.id });
+	return db().transaction(async (tx) => {
+		const [held] = await tx
+			.select({ disabledAt: partner.disabledAt })
+			.from(partner)
+			.where(eq(partner.id, partnerId))
+			.for('update');
+		if (!held) return { ok: false, reason: 'not_found' } as const;
+		if ((held.disabledAt !== null) === disabled) return { ok: true } as const;
 
-	return row ? { ok: true } : { ok: false, reason: 'not_found' };
+		await tx
+			.update(partner)
+			.set({
+				disabledAt: disabled ? new Date() : null,
+				updatedAt: new Date(),
+			})
+			.where(eq(partner.id, partnerId));
+
+		await recordEvent(
+			partnerSubject(partnerId),
+			{
+				type: disabled ? 'link_disabled' : 'link_enabled',
+				actorUserId,
+				body: disabled ? cleanReason(reason) : null,
+			},
+			tx,
+		);
+
+		return { ok: true } as const;
+	});
 }
 
 export type Adjusted =
@@ -385,4 +444,36 @@ export async function redeemersFor(partnerId: string): Promise<Redeemer[]> {
 		...row,
 		welcome: latest.get(row.applicationId) ?? 'unknown',
 	}));
+}
+
+export type PartnerHistoryRow =
+	| ({ kind: 'quota' } & LedgerRow)
+	| ({ kind: 'event' } & HistoryEntry<PartnerSubject>);
+
+/**
+ * Quota movements and link events as one list, newest first. A `created`
+ * event shares its transaction's timestamp with the opening grant and is the
+ * oldest thing that happened, so it sorts last on a tie.
+ */
+export async function partnerHistory(
+	partnerId: string,
+): Promise<PartnerHistoryRow[]> {
+	const [ledger, events] = await Promise.all([
+		partnerLedger(partnerId),
+		history(partnerSubject(partnerId)),
+	]);
+
+	const rows: PartnerHistoryRow[] = [
+		...ledger.map((row) => ({ kind: 'quota' as const, ...row })),
+		...events.map((row) => ({ kind: 'event' as const, ...row })),
+	];
+	const isCreated = (row: PartnerHistoryRow) =>
+		row.kind === 'event' && row.type === 'created';
+
+	return rows.sort(
+		(a, b) =>
+			b.createdAt.getTime() - a.createdAt.getTime() ||
+			Number(isCreated(a)) - Number(isCreated(b)) ||
+			b.id.localeCompare(a.id),
+	);
 }

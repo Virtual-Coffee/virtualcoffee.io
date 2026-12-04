@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { ActionDialog } from '@/components/ActionDialog';
 import { useAction } from '@/util/forms/useAction';
@@ -11,6 +11,9 @@ import {
 	rotatePartnerLink,
 	setPartnerDisabled,
 } from './actions';
+
+/** The same cap as `reasonSchema` in `actions.ts`. */
+const MAX_REASON_LENGTH = 500;
 
 /** Copies the Partner Link; `revealable` adds a toggle that shows the URL. */
 export function CopyLink({
@@ -131,6 +134,34 @@ export function CreatePartnerForm() {
 	);
 }
 
+/** Shown in the Partner's History under the line it explains. */
+function ReasonField({
+	value,
+	onChange,
+}: {
+	value: string;
+	onChange: (value: string) => void;
+}) {
+	const id = useId();
+
+	return (
+		<div className="mt-3">
+			<label className="form-label small" htmlFor={id}>
+				Why? <span className="text-body-secondary">(optional)</span>
+			</label>
+			<textarea
+				id={id}
+				className="form-control form-control-sm"
+				rows={3}
+				maxLength={MAX_REASON_LENGTH}
+				value={value}
+				onChange={(event) => onChange(event.target.value)}
+				placeholder="Recorded in the Partner’s history"
+			/>
+		</div>
+	);
+}
+
 export function RotateLinkButton({
 	partnerId,
 	name,
@@ -138,6 +169,8 @@ export function RotateLinkButton({
 	partnerId: string;
 	name: string;
 }) {
+	const [reason, setReason] = useState('');
+
 	return (
 		<ActionDialog
 			className="btn btn-sm btn-outline-secondary"
@@ -146,12 +179,14 @@ export function RotateLinkButton({
 			confirmLabel="Rotate"
 			pendingLabel="Rotating…"
 			danger
-			action={() => rotatePartnerLink(partnerId)}
+			action={() => rotatePartnerLink(partnerId, reason)}
+			onClose={() => setReason('')}
 		>
 			<p className="mb-0">
 				This makes a new link and stops the current one working at once. Anyone
 				holding the old link will see it as no longer active.
 			</p>
+			<ReasonField value={reason} onChange={setReason} />
 		</ActionDialog>
 	);
 }
@@ -165,6 +200,8 @@ export function DisabledToggle({
 	name: string;
 	disabled: boolean;
 }) {
+	const [reason, setReason] = useState('');
+
 	return (
 		<ActionDialog
 			className={`btn btn-sm ${
@@ -172,13 +209,17 @@ export function DisabledToggle({
 			}`}
 			label={disabled ? 'Enable' : 'Disable'}
 			title={disabled ? `Enable ${name}’s link?` : `Disable ${name}’s link?`}
-			action={() => setPartnerDisabled(partnerId, !disabled)}
+			action={() =>
+				setPartnerDisabled(partnerId, !disabled, disabled ? undefined : reason)
+			}
+			onClose={() => setReason('')}
 		>
 			<p className="mb-0">
 				{disabled
 					? 'The link takes applications again, up to the quota left.'
 					: 'The link stops taking applications. The code and the quota are kept.'}
 			</p>
+			{!disabled && <ReasonField value={reason} onChange={setReason} />}
 		</ActionDialog>
 	);
 }
