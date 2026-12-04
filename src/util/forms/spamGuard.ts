@@ -1,5 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+import { headers } from 'next/headers';
+
+import { siteUrl } from '@/util/url.server';
+
 import { HONEYPOT_FIELD, TIMESTAMP_FIELD } from './spamGuardFieldNames';
 
 /**
@@ -101,6 +105,32 @@ function verifyTimestamp(
 	const elapsed = now - issued;
 	if (elapsed < MIN_ELAPSED_MS) return 'invalid';
 	return elapsed <= MAX_ELAPSED_MS ? 'ok' : 'stale';
+}
+
+/**
+ * Whether the post came from a page we served. A browser always sends Origin
+ * on a form POST; a script that omits it, or sends another site's, is
+ * dropped like the honeypot (docs/adr/0017).
+ *
+ * The origin must match the host the request arrived on (which covers deploy
+ * previews and dev tunnels) or the site's own URL (which covers a proxy that
+ * rewrites the host).
+ */
+export async function checkOrigin(): Promise<boolean> {
+	const requestHeaders = await headers();
+	const origin = requestHeaders.get('origin');
+	if (!origin) return false;
+
+	let originHost: string;
+	try {
+		originHost = new URL(origin).host;
+	} catch {
+		return false;
+	}
+
+	const requestHost =
+		requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host');
+	return originHost === requestHost || originHost === new URL(siteUrl()).host;
 }
 
 /**

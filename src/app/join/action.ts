@@ -38,7 +38,7 @@ export async function submitMembershipApplication(
 	_state: FormState,
 	formData: FormData,
 ): Promise<FormState> {
-	const parsed = intake(formData, { schema, thanks: THANKS });
+	const parsed = await intake(formData, { schema, thanks: THANKS });
 	if (!parsed.ok) return parsed.state;
 
 	let outcome: Exclude<Submitted, { kind: 'duplicate' }>;
