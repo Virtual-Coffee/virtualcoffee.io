@@ -1,6 +1,6 @@
 import { afterEach, vi } from 'vitest';
 
-import { requestHeaders } from '@/test/requestHeaders';
+import { requestHeaders, SAME_ORIGIN_HEADERS } from '@/test/requestHeaders';
 
 /**
  * Runs before every test in both projects.
@@ -15,5 +15,5 @@ vi.mock('next/headers', () => ({
 }));
 
 afterEach(() => {
-	requestHeaders.current = new Headers();
+	requestHeaders.current = new Headers(SAME_ORIGIN_HEADERS);
 });

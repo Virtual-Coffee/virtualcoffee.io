@@ -13,7 +13,7 @@ export async function submitCoffeeTableGroupRequest(
 	_state: FormState,
 	formData: FormData,
 ): Promise<FormState> {
-	const parsed = intake(formData, {
+	const parsed = await intake(formData, {
 		schema: coffeeTablesSchema,
 		thanks: THANKS,
 	});
