@@ -13,7 +13,7 @@ export async function submitLunchAndLearnIdea(
 	_state: FormState,
 	formData: FormData,
 ): Promise<FormState> {
-	const parsed = intake(formData, {
+	const parsed = await intake(formData, {
 		schema: lunchAndLearnSchema,
 		thanks: THANKS,
 	});

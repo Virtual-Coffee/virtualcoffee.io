@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
 import { formObject, invalidFields, staleForm } from './parse';
-import { checkSpam } from './spamGuard';
+import { checkOrigin, checkSpam } from './spamGuard';
 import type { FormState } from './types';
 
 /**
@@ -12,12 +12,14 @@ import type { FormState } from './types';
  * the person to submit again. Why those two are treated differently, and what
  * the guard is and is not for, is in spamGuard.ts.
  */
-export function intake<S extends z.ZodObject>(
+export async function intake<S extends z.ZodObject>(
 	formData: FormData,
 	options: { schema: S; thanks: Route },
-):
-	| { ok: true; data: z.infer<S> }
-	| { ok: false; state: NonNullable<FormState> } {
+): Promise<
+	{ ok: true; data: z.infer<S> } | { ok: false; state: NonNullable<FormState> }
+> {
+	if (!(await checkOrigin())) redirect(options.thanks);
+
 	const guard = checkSpam(formData);
 	if (guard === 'stale') return { ok: false, state: staleForm() };
 	if (guard !== 'ok') redirect(options.thanks);
