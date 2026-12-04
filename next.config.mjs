@@ -45,6 +45,16 @@ const devTunnelOrigins = isTunnel ? ['*.netlify.live'] : [];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+	// Load Sentry once from node_modules instead of bundling ~1.4 MB into every
+	// route (twice on routes with both RSC and SSR layers), which each cold
+	// instance re-evaluated per route. Turbopack externalizes only these three;
+	// @sentry/node and friends follow @sentry/nextjs, and @sentry/server-utils
+	// is meant to stay bundled.
+	serverExternalPackages: [
+		'@sentry/nextjs',
+		'@sentry/core',
+		'@sentry/conventions',
+	],
 	// `netlify dev` routes every request through the block-bots edge function
 	// (netlify.toml declares it on /*), and the local Deno runtime gunzips the
 	// upstream body while passing Next's `content-encoding: gzip` header through
