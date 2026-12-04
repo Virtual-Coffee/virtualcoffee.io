@@ -277,7 +277,7 @@ describe('adjustPartnerQuota', () => {
 describe('resendWelcome', () => {
 	async function joined(code: string) {
 		const outcome = await joinThroughPartner(
-			{ name: 'Ada Lovelace', email: 'ada@example.test' },
+			{ name: 'Ada Lovelace', email: 'ada@example.test', interaction: 12 },
 			code,
 		);
 		if (outcome.kind !== 'joined') throw new Error('did not join');

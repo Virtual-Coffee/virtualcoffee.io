@@ -949,7 +949,11 @@ describe('submit', () => {
 });
 
 describe('joinThroughPartner', () => {
-	const ada = { name: 'Ada Lovelace', email: 'ada@example.test' };
+	const ada = {
+		name: 'Ada Lovelace',
+		email: 'ada@example.test',
+		interaction: 12,
+	};
 
 	const applications = () => db().select().from(membershipApplication);
 	const ledger = (partnerId: string) =>
@@ -1281,7 +1285,11 @@ describe('joinThroughPartner', () => {
 		const stsd = await insertPartner({ grant: 1 });
 
 		const joined = await joinThroughPartner(
-			{ name: 'HXtBTQgRAfwqQQPyStQoKS', email: 'a.d.a.l.o.v@gmail.com' },
+			{
+				name: 'HXtBTQgRAfwqQQPyStQoKS',
+				email: 'a.d.a.l.o.v@gmail.com',
+				interaction: 0,
+			},
 			stsd.code,
 		);
 
@@ -1330,7 +1338,11 @@ describe('joinThroughPartner', () => {
  * works, and that each order of arrival leaves one live row.
  */
 describe('writers on one email', () => {
-	const ada = { name: 'Ada Lovelace', email: 'ada@example.test' };
+	const ada = {
+		name: 'Ada Lovelace',
+		email: 'ada@example.test',
+		interaction: 12,
+	};
 	const live = ['waitlisted', 'coffee_invited', 'member'];
 	const liveRows = async () =>
 		(await db().select().from(membershipApplication)).filter((row) =>
@@ -1427,7 +1439,7 @@ describe('resendPartnerWelcome', () => {
 		sendEmail.mockResolvedValue(SENT);
 		const stsd = await insertPartner({ name: 'STSD', grant: 1 });
 		const joined = await joinThroughPartner(
-			{ name: 'Ada Lovelace', email: 'ada@example.test' },
+			{ name: 'Ada Lovelace', email: 'ada@example.test', interaction: 12 },
 			stsd.code,
 		);
 		if (joined.kind !== 'joined') throw new Error('did not join');
@@ -1463,7 +1475,7 @@ describe('resendPartnerWelcome', () => {
 		sendEmail.mockResolvedValue(SENT);
 		const stsd = await insertPartner({ grant: 1 });
 		const joined = await joinThroughPartner(
-			{ name: 'Ada Lovelace', email: 'ada@example.test' },
+			{ name: 'Ada Lovelace', email: 'ada@example.test', interaction: 12 },
 			stsd.code,
 		);
 		if (joined.kind !== 'joined') throw new Error('did not join');
