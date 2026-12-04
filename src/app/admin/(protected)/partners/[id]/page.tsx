@@ -139,6 +139,18 @@ export default async function PartnerDetailPage({
 								<div className="text-body-secondary small">
 									{formatDateTime(entry.createdAt)}
 									{entry.actorName && ` · ${entry.actorName}`}
+									{entry.applicationId && entry.redeemerName && (
+										<>
+											{' · '}
+											{canOpenApplications ? (
+												<Link href={`/admin/waitlist/${entry.applicationId}`}>
+													{entry.redeemerName}
+												</Link>
+											) : (
+												entry.redeemerName
+											)}
+										</>
+									)}
 								</div>
 							</li>
 						))}

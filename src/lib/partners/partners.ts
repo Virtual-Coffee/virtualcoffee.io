@@ -303,10 +303,10 @@ export type Redeemer = {
 
 export type LedgerRow = Pick<
 	PartnerQuotaMovement,
-	'id' | 'delta' | 'reason' | 'body' | 'createdAt'
-> & { actorName: string | null };
+	'id' | 'delta' | 'reason' | 'body' | 'createdAt' | 'applicationId'
+> & { actorName: string | null; redeemerName: string | null };
 
-/** A Partner's quota movements, newest first, with who made each by hand. */
+/** A Partner's quota movements, newest first, with who made each by hand or redeemed it. */
 export async function partnerLedger(partnerId: string): Promise<LedgerRow[]> {
 	return db()
 		.select({
@@ -315,10 +315,16 @@ export async function partnerLedger(partnerId: string): Promise<LedgerRow[]> {
 			reason: partnerQuotaLedger.reason,
 			body: partnerQuotaLedger.body,
 			createdAt: partnerQuotaLedger.createdAt,
+			applicationId: partnerQuotaLedger.applicationId,
 			actorName: user.name,
+			redeemerName: membershipApplication.name,
 		})
 		.from(partnerQuotaLedger)
 		.leftJoin(user, eq(user.id, partnerQuotaLedger.actorUserId))
+		.leftJoin(
+			membershipApplication,
+			eq(membershipApplication.id, partnerQuotaLedger.applicationId),
+		)
 		.where(eq(partnerQuotaLedger.partnerId, partnerId))
 		.orderBy(desc(partnerQuotaLedger.createdAt), desc(partnerQuotaLedger.id));
 }

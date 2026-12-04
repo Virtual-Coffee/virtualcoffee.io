@@ -19,6 +19,7 @@ import {
 	listPartners,
 	partnerBalance,
 	partnerForCode,
+	partnerLedger,
 	redeem,
 	redeemersFor,
 	rotateCode,
@@ -309,6 +310,22 @@ describe('listPartners and redeemersFor', () => {
 				rows.map((row) => [row.id, [row.remaining, row.redeemedCount]]),
 			),
 		).toEqual({ [a.id]: [4, 2], [b.id]: [0, 0] });
+	});
+
+	test('the ledger names the redeemer on a redeem and no one on a grant', async () => {
+		const { id } = await insertPartner({ grant: 2 });
+		const ada = await insertApplication({ name: 'Ada', status: 'member' });
+		await db().transaction((tx) => redeem(tx, id, ada.id));
+
+		const rows = await partnerLedger(id);
+		expect(
+			rows.map((row) => [row.reason, row.applicationId, row.redeemerName]),
+		).toEqual(
+			expect.arrayContaining([
+				['redeem', ada.id, 'Ada'],
+				['grant', null, null],
+			]),
+		);
 	});
 
 	test('names who redeemed, most recent first', async () => {
