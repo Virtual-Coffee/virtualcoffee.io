@@ -12,13 +12,20 @@ import {
 	setPartnerDisabled,
 } from './actions';
 
-/** The Partner Link with a button that puts it on the clipboard. */
-export function CopyLink({ url }: { url: string }) {
+/** Copies the Partner Link; `revealable` adds a toggle that shows the URL. */
+export function CopyLink({
+	url,
+	revealable = false,
+}: {
+	url: string;
+	revealable?: boolean;
+}) {
 	const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+	const [revealed, setRevealed] = useState(false);
 
 	return (
-		<span className="d-inline-flex align-items-center gap-2">
-			<code className="small text-break">{url}</code>
+		<span className="d-inline-flex flex-wrap align-items-center gap-2">
+			{revealed && <code className="small text-break">{url}</code>}
 			<button
 				type="button"
 				className="btn btn-sm btn-outline-secondary"
@@ -27,8 +34,9 @@ export function CopyLink({ url }: { url: string }) {
 						await navigator.clipboard.writeText(url);
 						setState('copied');
 					} catch {
-						// Insecure context or a denied permission: the text is on the page.
+						// Insecure context or a denied permission: show the URL to copy by hand.
 						setState('failed');
+						setRevealed(true);
 					}
 					setTimeout(() => setState('idle'), 2000);
 				}}
@@ -37,8 +45,18 @@ export function CopyLink({ url }: { url: string }) {
 					? 'Copied'
 					: state === 'failed'
 						? 'Copy failed'
-						: 'Copy'}
+						: 'Copy Link'}
 			</button>
+			{revealable && (
+				<button
+					type="button"
+					className="btn btn-sm btn-link"
+					aria-expanded={revealed}
+					onClick={() => setRevealed((shown) => !shown)}
+				>
+					{revealed ? 'Hide' : 'Reveal'}
+				</button>
+			)}
 		</span>
 	);
 }
