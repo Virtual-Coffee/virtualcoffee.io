@@ -26,7 +26,7 @@ const valid = {
 	name: 'Ada Lovelace',
 	email: 'ada@example.test',
 	agree: 'agree',
-	interaction: '12,2,0,0',
+	interaction: '12,2,0',
 };
 
 async function submit(fields: Record<string, string>) {

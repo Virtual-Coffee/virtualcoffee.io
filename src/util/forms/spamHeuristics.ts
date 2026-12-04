@@ -61,13 +61,13 @@ function emailLooksDotted(email: string): boolean {
 }
 
 /**
- * Total events in the form's interaction field (`keys,pointers,pastes,inputs`).
+ * Total events in the form's interaction field (`keys,pointers,pastes`).
  * A missing or unparseable field is 0: no evidence, which covers a bot that
  * never ran our script and a submit before the page's JS loaded.
  */
 export function parseInteractions(raw: string | undefined): number {
 	const parts = raw?.split(',') ?? [];
-	if (parts.length !== 4) return 0;
+	if (parts.length !== 3) return 0;
 	let total = 0;
 	for (const part of parts) {
 		if (!/^\d{1,6}$/.test(part)) return 0;

@@ -30,10 +30,12 @@ type another person's email, so a quarantined row must not stop the real person
 applying.
 
 Interaction evidence is a hidden field (`InteractionEvidence`, rendered only by
-`/join`) holding counts of keydown, pointerdown, paste and keyless input
-events. A missing or unparseable field counts as none, which covers a bot that
-never ran our script and a submit before the page's JS loaded. It quarantines
-and never rejects: autofill and assistive input are the false positives.
+`/join`) holding counts of trusted keydown, paste, and pointerdown on a form
+control. Keyless `input` events and untrusted events do not count: a script
+filling fields produces exactly those. A real applicant presses a key or taps a
+control, if only the required Code of Conduct checkbox. A missing or
+unparseable field counts as none, which covers a bot that never ran our script
+and a submit before the page's JS loaded. It quarantines and never rejects.
 
 `suspected_spam` is a status, in a third list (`QUARANTINE_STATUSES`) beside
 the queue and archive lists, not a flag column. A flag would be a second axis

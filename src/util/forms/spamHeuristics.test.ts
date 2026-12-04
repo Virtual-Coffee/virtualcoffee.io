@@ -92,17 +92,18 @@ describe('suspectSpam', () => {
 });
 
 describe('parseInteractions', () => {
-	test('totals the four counts', () => {
-		expect(parseInteractions('10,2,0,1')).toBe(13);
+	test('totals the three counts', () => {
+		expect(parseInteractions('10,2,1')).toBe(13);
 	});
 
 	test.each([
-		['all zero', '0,0,0,0'],
+		['all zero', '0,0,0'],
 		['missing', undefined],
 		['empty', ''],
-		['too few parts', '1,2,3'],
-		['not numbers', 'a,b,c,d'],
-		['negative', '-1,0,0,0'],
+		['too few parts', '1,2'],
+		['too many parts', '0,0,0,4'],
+		['not numbers', 'a,b,c'],
+		['negative', '-1,0,0'],
 	])('%s counts as none', (_label, raw) => {
 		expect(parseInteractions(raw)).toBe(0);
 	});

@@ -5,10 +5,11 @@ import { useEffect, useRef } from 'react';
 import { INTERACTION_FIELD } from './spamGuardFieldNames';
 
 /**
- * Hidden field carrying `keys,pointers,pastes,inputs`: how many keydown,
- * pointerdown, paste and keyless input events (autofill, dictation) the form
- * saw. A bot that sets values from script produces none. Quarantine evidence
- * only: `suspectSpam` reads it, docs/adr/0017.
+ * Hidden field carrying `keys,pointers,pastes`: trusted keydown, pointerdown on
+ * a form control, and paste events the form saw. Keyless `input` and untrusted
+ * events are ignored because a script's `fill()` or `dispatchEvent` produces
+ * exactly those. Quarantine evidence only: `suspectSpam` reads it,
+ * docs/adr/0017.
  */
 export function InteractionEvidence() {
 	const field = useRef<HTMLInputElement>(null);
@@ -18,40 +19,28 @@ export function InteractionEvidence() {
 		const form = input?.form;
 		if (!input || !form) return;
 
-		const counts = { keys: 0, pointers: 0, pastes: 0, inputs: 0 };
-		let typing = false;
-		const write = () => {
-			input.value = `${counts.keys},${counts.pointers},${counts.pastes},${counts.inputs}`;
+		const counts = { keys: 0, pointers: 0, pastes: 0 };
+		const count = (key: keyof typeof counts) => (event: Event) => {
+			if (!event.isTrusted) return;
+			if (
+				key === 'pointers' &&
+				!(event.target as Element).closest('input, textarea, select, label')
+			)
+				return;
+			counts[key]++;
+			input.value = `${counts.keys},${counts.pointers},${counts.pastes}`;
 		};
 
-		const onKeydown = () => {
-			counts.keys++;
-			typing = true;
-			write();
-		};
-		const onPointerdown = () => {
-			counts.pointers++;
-			write();
-		};
-		const onPaste = () => {
-			counts.pastes++;
-			write();
-		};
-		const onInput = () => {
-			if (typing) typing = false;
-			else counts.inputs++;
-			write();
-		};
-
-		form.addEventListener('keydown', onKeydown);
-		form.addEventListener('pointerdown', onPointerdown);
-		form.addEventListener('paste', onPaste);
-		form.addEventListener('input', onInput);
+		const listeners = [
+			['keydown', count('keys')],
+			['pointerdown', count('pointers')],
+			['paste', count('pastes')],
+		] as const;
+		for (const [type, listener] of listeners)
+			form.addEventListener(type, listener);
 		return () => {
-			form.removeEventListener('keydown', onKeydown);
-			form.removeEventListener('pointerdown', onPointerdown);
-			form.removeEventListener('paste', onPaste);
-			form.removeEventListener('input', onInput);
+			for (const [type, listener] of listeners)
+				form.removeEventListener(type, listener);
 		};
 	}, []);
 
