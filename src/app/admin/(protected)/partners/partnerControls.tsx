@@ -25,7 +25,16 @@ export function CopyLink({
 
 	return (
 		<span className="d-inline-flex flex-wrap align-items-center gap-2">
-			{revealed && <code className="small text-break">{url}</code>}
+			{revealable && (
+				<button
+					type="button"
+					className="btn btn-sm btn-link"
+					aria-expanded={revealed}
+					onClick={() => setRevealed((shown) => !shown)}
+				>
+					{revealed ? 'Hide Partner Link URL' : 'Reveal Partner Link URL'}
+				</button>
+			)}
 			<button
 				type="button"
 				className="btn btn-sm btn-outline-secondary"
@@ -47,16 +56,7 @@ export function CopyLink({
 						? 'Copy failed'
 						: 'Copy Link'}
 			</button>
-			{revealable && (
-				<button
-					type="button"
-					className="btn btn-sm btn-link"
-					aria-expanded={revealed}
-					onClick={() => setRevealed((shown) => !shown)}
-				>
-					{revealed ? 'Hide' : 'Reveal'}
-				</button>
-			)}
+			{revealed && <code className="small text-break">{url}</code>}
 		</span>
 	);
 }
