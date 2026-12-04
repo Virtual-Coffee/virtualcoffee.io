@@ -5,6 +5,7 @@ import {
 	type AttachmentBytes,
 	type AttachmentStore,
 } from './attachment';
+import { PARTNER_APPLICATION_COUNT, seedPartners } from './partners';
 import { reset } from './reset';
 import { CLAIM_TOKEN } from './shared';
 import { SUBMISSION_COUNT, seedSubmissions } from './submissions';
@@ -43,13 +44,14 @@ export async function seedDev({
 	await seedUsers();
 	const invitesByEmail = await seedVolunteers();
 	const { slackToken } = await seedApplications(invitesByEmail);
+	await seedPartners();
 	await seedSubmissions(attachment.byteLength);
 	if (attachmentStore) await writeAttachment(attachmentStore, attachment);
 
 	return {
 		claimToken: CLAIM_TOKEN,
 		slackToken,
-		applications: APPLICATION_COUNT,
+		applications: APPLICATION_COUNT + PARTNER_APPLICATION_COUNT,
 		submissions: SUBMISSION_COUNT,
 	};
 }

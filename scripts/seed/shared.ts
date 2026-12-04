@@ -40,6 +40,14 @@ export const COC_REVIEWER = {
 	email: 'marcus@example.com',
 } as const;
 
+/** A `partner_manager`: reaches /admin/partners and nothing else. */
+export const PARTNER_MANAGER = {
+	id: 'dev-seed-partner-manager',
+	slackUserId: 'U_DEV_PARTNER',
+	name: 'Dominic Okafor',
+	email: 'dominic@example.com',
+} as const;
+
 /**
  * Signed in once (hence the `user` row) but the claim wrote no roles, and the
  * grant is still unclaimed — the edge case `listAccessRows()` flags with
@@ -77,18 +85,21 @@ export const SEEDED_USER_IDS = [
 	ADMIN.id,
 	VOLUNTEER.id,
 	COC_REVIEWER.id,
+	PARTNER_MANAGER.id,
 	STRANDED.id,
 ];
 export const SEEDED_EMAILS = [
 	ADMIN.email,
 	VOLUNTEER.email,
 	COC_REVIEWER.email,
+	PARTNER_MANAGER.email,
 	STRANDED.email,
 ];
 export const SEEDED_SLACK_IDS = [
 	ADMIN.slackUserId,
 	VOLUNTEER.slackUserId,
 	COC_REVIEWER.slackUserId,
+	PARTNER_MANAGER.slackUserId,
 	STRANDED.slackUserId,
 	NEW_VOLUNTEER.slackUserId,
 	FORMER_VOLUNTEER_SLACK_ID,

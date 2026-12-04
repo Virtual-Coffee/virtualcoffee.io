@@ -1,10 +1,20 @@
-import { and, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
-import { db, membershipApplication, type ApplicationStatus } from '@/db';
+import {
+	db,
+	membershipApplication,
+	partner,
+	type ApplicationStatus,
+	type Database,
+	type MembershipApplication,
+	type Partner,
+	type Transaction,
+} from '@/db';
 import { checkNote } from '@/lib/admin/notes';
 import { sendEmail } from '@/lib/email/transport';
 import type { EmailTemplate } from '@/lib/email/render';
 import { coffeeInvite } from '@/emails/coffeeInvite';
+import { partnerWelcome } from '@/emails/partnerWelcome';
 import { slackInvite } from '@/emails/slackInvite';
 import { welcome } from '@/emails/welcome';
 import {
@@ -16,6 +26,7 @@ import {
 } from '@/lib/history/eventLog';
 import { reportHandled } from '@/lib/monitoring/reportHandled';
 import type { Outbound } from '@/lib/outbound';
+import { getPartner, PARTNER_WELCOME, redeem } from '@/lib/partners/partners';
 import {
 	claimInvite,
 	completeInvite,
@@ -28,6 +39,7 @@ import { suspectSpam } from '@/util/forms/spamHeuristics';
 import {
 	QUARANTINE_STATUSES,
 	QUEUE_STATUSES,
+	STATUS_LABELS,
 	can,
 	type LifecycleAction,
 } from './applicationStatuses';
@@ -347,19 +359,69 @@ export async function resendSlackInvite(
 ): Promise<Of<'done' | 'not-found' | 'wrong-status' | 'email-failed'>> {
 	const opened = await open(applicationId, 'resendSlackInvite');
 	if (isOutcome(opened)) return opened;
+
+	return reissueSlackInvite(
+		opened,
+		actor,
+		options,
+		{ send: 'Slack invite re-send', sent: 'Slack invite re-sent' },
+		slackInvite,
+		(inviteUrl) => ({ name: opened.application.name, inviteUrl }),
+	);
+}
+
+/**
+ * `resendSlackInvite` for a Partner Member (docs/adr/0021); anything not a
+ * `member` with a Partner is `wrong-status`.
+ */
+export async function resendPartnerWelcome(
+	applicationId: string,
+	actor: Actor,
+): Promise<Of<'done' | 'not-found' | 'wrong-status' | 'email-failed'>> {
+	const application = await getApplication(applicationId);
+	if (!application) return { kind: 'not-found' };
+	if (application.status !== 'member' || !application.partnerId) {
+		return { kind: 'wrong-status', status: application.status };
+	}
+	const held = await getPartner(application.partnerId);
+	if (!held) return { kind: 'wrong-status', status: application.status };
+
+	return reissueSlackInvite(
+		{ application, subject: applicationSubject(applicationId) },
+		actor,
+		{ copyMe: false },
+		{
+			send: `${PARTNER_WELCOME} re-send`,
+			sent: `${PARTNER_WELCOME} re-sent`,
+		},
+		partnerWelcome,
+		(inviteUrl) => ({
+			name: application.name,
+			partnerName: held.name,
+			inviteUrl,
+		}),
+	);
+}
+
+async function reissueSlackInvite<P extends object>(
+	opened: Opened,
+	actor: Actor,
+	options: SendOptions,
+	wording: { send: string; sent: string },
+	template: EmailTemplate<P>,
+	props: (inviteUrl: string) => P,
+): Promise<Of<'done' | 'email-failed'>> {
 	const { application, subject } = opened;
+	const applicationId = subject.id;
 
 	const minted = await createSlackInviteToken(applicationId);
 	const sent = await emailApplicant(
 		opened,
 		actor,
 		options,
-		'Slack invite re-send',
-		slackInvite,
-		{
-			name: application.name,
-			inviteUrl: `${siteUrl()}/join-slack?code=${minted.token}`,
-		},
+		wording.send,
+		template,
+		props(`${siteUrl()}/join-slack?code=${minted.token}`),
 		// Only this request's link: the previous one is still the one the
 		// member holds.
 		() => expireSlackInviteToken(minted.id, new Date()),
@@ -369,7 +431,7 @@ export async function resendSlackInvite(
 	// The email has gone, so a supersession that fails is not an error page:
 	// the send is recorded either way, and History says the old link is still
 	// live so a maintainer can re-send once more to retire it.
-	let what = `Slack invite re-sent to ${application.email}`;
+	let what = `${wording.sent} to ${application.email}`;
 	try {
 		await supersedeSlackInviteTokens(applicationId, minted, new Date());
 	} catch (error) {
@@ -470,9 +532,23 @@ export async function release(
 	return { kind: 'done' };
 }
 
+/**
+ * Serialise writers for one email until the transaction ends, so the
+ * duplicate check that follows sees whatever the other one committed
+ * (docs/adr/0021). `hashtext` collisions only cost a wait.
+ */
+async function lockEmail(tx: Transaction, email: string): Promise<void> {
+	await tx.execute(
+		sql`select pg_advisory_xact_lock(hashtext(${email.toLowerCase()}))`,
+	);
+}
+
 /** Whether this email already has an application waiting, invited or a member. */
-async function liveApplicationFor(email: string): Promise<boolean> {
-	const [live] = await db()
+async function liveApplicationFor(
+	email: string,
+	executor: Database | Transaction = db(),
+): Promise<boolean> {
+	const [live] = await executor
 		.select({ id: membershipApplication.id })
 		.from(membershipApplication)
 		.where(
@@ -535,20 +611,22 @@ export async function submit(
 	 * withdrew or lapsed can apply again; someone already waiting, invited or
 	 * a member gets told so instead of a second row for a reviewer to notice.
 	 *
-	 * Checked before the transaction, so nothing is written and a Claim Link
-	 * is not burned. Deliberately a lookup and not a unique index: the imported
-	 * history holds duplicates, and this is a courtesy rather than a boundary —
-	 * two submissions racing each other can still both land, and the spam
-	 * guard's own scope (drive-by bots, not a determined sender) is unchanged.
+	 * Checked under the per-email lock before the Claim Link is redeemed, so
+	 * nothing is written or burned and a racing partner join cannot slip a
+	 * second row in. A lookup and not a unique index: the imported history
+	 * holds duplicates.
 	 *
 	 * The message does tell a caller whether an address is in the pipeline.
 	 * Accepted: this is a community waitlist behind the edge rate limit
 	 * (netlify/edge-functions/rate-limit-join.ts), and telling someone they
 	 * already applied is worth more than hiding that from a prober.
 	 */
-	if (await liveApplicationFor(input.email)) return { kind: 'duplicate' };
-
 	return db().transaction(async (tx): Promise<Submitted> => {
+		await lockEmail(tx, input.email);
+		if (await liveApplicationFor(input.email, tx)) {
+			return { kind: 'duplicate' };
+		}
+
 		let claimed: ClaimedInvite | null = null;
 		/**
 		 * Redeem the Claim Link and write the application together. A racing
@@ -646,4 +724,257 @@ export async function submit(
 			flagged: signal !== null,
 		};
 	});
+}
+
+/**
+ * `inactive` includes losing the last slot between render and submit; nothing
+ * was saved. `already_member` spends nothing. A failed `emailed` is already in
+ * History (docs/adr/0021).
+ */
+export type PartnerJoin =
+	| {
+			kind: 'joined';
+			applicationId: string;
+			partner: Partner;
+			promoted: boolean;
+			emailed: Outbound;
+	  }
+	| { kind: 'inactive' }
+	| { kind: 'already_member' };
+
+/** Statuses a Partner Link promotes; `withdrawn` and `lapsed` get a new application. */
+const PROMOTABLE_STATUSES: ApplicationStatus[] = [
+	'waitlisted',
+	'coffee_invited',
+	'declined',
+	'suspected_spam',
+];
+
+/** Thrown inside the transaction so a lost race for the last slot rolls the application back. */
+class PartnerInactive extends Error {}
+
+/**
+ * The helpers below write with `tx.update` + `recordEvent` rather than
+ * `transitionAndRecord()`, which opens its own transaction and so cannot share
+ * the Partner's.
+ */
+
+/** The Partner for `code`, row-locked, or null when unknown, rotated away or disabled. */
+async function lockActivePartner(
+	tx: Transaction,
+	code: string,
+): Promise<Partner | null> {
+	const [held] = await tx
+		.select()
+		.from(partner)
+		.where(eq(partner.code, code))
+		.for('update');
+	return held && held.disabledAt === null ? held : null;
+}
+
+/**
+ * Older open duplicates would sit in the queue beside the new Member; close
+ * them as `withdrawn`. A `declined` one is already closed.
+ */
+async function closeOlderDuplicates(
+	tx: Transaction,
+	existing: MembershipApplication[],
+	keepId: string | undefined,
+	held: Partner,
+	now: Date,
+): Promise<void> {
+	for (const stale of existing) {
+		if (
+			stale.id === keepId ||
+			!PROMOTABLE_STATUSES.includes(stale.status) ||
+			stale.status === 'declined'
+		) {
+			continue;
+		}
+		await tx
+			.update(membershipApplication)
+			.set({ status: 'withdrawn', closedAt: now })
+			.where(eq(membershipApplication.id, stale.id));
+		await recordEvent(
+			applicationSubject(stale.id),
+			{
+				type: 'withdrawn',
+				fromStatus: stale.status,
+				toStatus: 'withdrawn',
+				body: `Closed: the applicant joined through the ${held.name} Partner Link on another application`,
+			},
+			tx,
+		);
+	}
+}
+
+/** Move `promoting` to `member` under `held`; returns its id. */
+async function promoteExisting(
+	tx: Transaction,
+	promoting: MembershipApplication,
+	held: Partner,
+	input: Submission,
+	now: Date,
+): Promise<string> {
+	await tx
+		.update(membershipApplication)
+		.set({
+			status: 'member',
+			source: 'partner_invite',
+			partnerId: held.id,
+			approvedAt: now,
+			closedAt: null,
+			agreedToCocAt: promoting.agreedToCocAt ?? now,
+			// What they just typed wins; a blank keeps the earlier answer.
+			// The email stays: it is how the row was found.
+			name: input.name || promoting.name,
+			pronouns: input.pronouns || promoting.pronouns,
+			githubUsername: input.githubUsername || promoting.githubUsername,
+			journey: input.journey || promoting.journey,
+			codeInterests: input.codeInterests || promoting.codeInterests,
+			virtualCoffee: input.virtualCoffee || promoting.virtualCoffee,
+		})
+		.where(eq(membershipApplication.id, promoting.id));
+	// The Claim Link that produced this row is now complete, as approve() does.
+	if (promoting.inviteId) await completeInvite(promoting.inviteId, tx);
+	await recordEvent(
+		applicationSubject(promoting.id),
+		{
+			type: 'partner_promoted',
+			fromStatus: promoting.status,
+			toStatus: 'member',
+			body: `Promoted from ${STATUS_LABELS[promoting.status].toLowerCase()} through the ${held.name} Partner Link`,
+		},
+		tx,
+	);
+	return promoting.id;
+}
+
+/** A new `member` application under `held`; returns its id. */
+async function insertPartnerMember(
+	tx: Transaction,
+	held: Partner,
+	input: Submission,
+	now: Date,
+): Promise<string> {
+	const [row] = await tx
+		.insert(membershipApplication)
+		.values({
+			name: input.name,
+			email: input.email,
+			pronouns: input.pronouns ?? null,
+			githubUsername: input.githubUsername || null,
+			// The Partner is how they heard; the form does not ask.
+			howDidYouHear: null,
+			journey: input.journey ?? null,
+			codeInterests: input.codeInterests ?? null,
+			virtualCoffee: input.virtualCoffee ?? null,
+			status: 'member',
+			source: 'partner_invite',
+			partnerId: held.id,
+			agreedToCocAt: now,
+			submittedAt: now,
+			approvedAt: now,
+		})
+		.returning({ id: membershipApplication.id });
+	await recordEvent(
+		applicationSubject(row.id),
+		{
+			type: 'partner_joined',
+			toStatus: 'member',
+			body: `Joined through the ${held.name} Partner Link`,
+		},
+		tx,
+	);
+	return row.id;
+}
+
+/**
+ * Join as a member through a Partner Link, skipping the Waitlist, the Coffee
+ * and `suspectSpam` (docs/adr/0021). The slot is spent last so a refusal rolls
+ * the write back; the welcome email follows the commit (docs/adr/0005).
+ */
+export async function joinThroughPartner(
+	input: Submission,
+	code: string,
+): Promise<PartnerJoin> {
+	const now = new Date();
+
+	type Written = {
+		kind: 'written';
+		applicationId: string;
+		partner: Partner;
+		promoted: boolean;
+		token: string;
+	};
+	let written: Written | Exclude<PartnerJoin, { kind: 'joined' }>;
+	try {
+		written = await db().transaction(async (tx) => {
+			const held = await lockActivePartner(tx, code);
+			if (!held) return { kind: 'inactive' } as const;
+			await lockEmail(tx, input.email);
+
+			const existing = await tx
+				.select()
+				.from(membershipApplication)
+				.where(
+					sql`lower(${membershipApplication.email}) = ${input.email.toLowerCase()}`,
+				)
+				.orderBy(
+					desc(membershipApplication.submittedAt),
+					desc(membershipApplication.id),
+				)
+				.for('update');
+			if (existing.some((row) => row.status === 'member')) {
+				return { kind: 'already_member' } as const;
+			}
+			const promoting = existing.find((row) =>
+				PROMOTABLE_STATUSES.includes(row.status),
+			);
+
+			await closeOlderDuplicates(tx, existing, promoting?.id, held, now);
+			const applicationId = promoting
+				? await promoteExisting(tx, promoting, held, input, now)
+				: await insertPartnerMember(tx, held, input, now);
+
+			const redeemed = await redeem(tx, held.id, applicationId);
+			if (!redeemed.ok) throw new PartnerInactive();
+
+			const { token } = await createSlackInviteToken(applicationId, tx);
+			return {
+				kind: 'written',
+				applicationId,
+				partner: held,
+				promoted: Boolean(promoting),
+				token,
+			} as const;
+		});
+	} catch (error) {
+		if (error instanceof PartnerInactive) return { kind: 'inactive' };
+		throw error;
+	}
+	if (written.kind !== 'written') return written;
+
+	const { applicationId, partner: joinedPartner, promoted, token } = written;
+	const emailed = await sendEmail(
+		partnerWelcome,
+		{
+			name: input.name,
+			partnerName: joinedPartner.name,
+			inviteUrl: `${siteUrl()}/join-slack?code=${token}`,
+		},
+		{ to: input.email },
+	);
+	await recordOutcome(applicationSubject(applicationId), {
+		channel: 'email',
+		outbound: emailed,
+		what: `${PARTNER_WELCOME} email to ${input.email}`,
+	});
+	return {
+		kind: 'joined',
+		applicationId,
+		partner: joinedPartner,
+		promoted,
+		emailed,
+	};
 }

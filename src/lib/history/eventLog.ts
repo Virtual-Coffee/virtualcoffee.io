@@ -19,6 +19,7 @@ import {
 	db,
 	lunchAndLearnIdea,
 	membershipApplication,
+	partnerEvent,
 	submissionEvent,
 	user,
 	volunteerEvent,
@@ -26,6 +27,7 @@ import {
 	type ApplicationEventType,
 	type ApplicationStatus,
 	type Database,
+	type PartnerEventType,
 	type SubmissionEventType,
 	type SubmissionStatus,
 	type Transaction,
@@ -36,11 +38,11 @@ import { reportHandled } from '@/lib/monitoring/reportHandled';
 import type { Outbound } from '@/lib/outbound';
 
 /**
- * History: `application_event`, `submission_event` and `volunteer_event` as
- * one concept. Every read and every write of any of the three comes through
- * here, so what a send outcome or a status change becomes in History is
- * decided once, and the subjects' timelines cannot drift apart. See
- * CONTEXT.md.
+ * History: `application_event`, `submission_event`, `volunteer_event` and
+ * `partner_event` as one concept. Every read and every write of any of them
+ * comes through here, so what a send outcome or a status change becomes in
+ * History is decided once, and the subjects' timelines cannot drift apart.
+ * See CONTEXT.md.
  */
 
 export type SubmissionTable =
@@ -67,7 +69,10 @@ export type SubmissionSubject = {
 };
 /** A Volunteer has History but no status: only outcomes are recorded. */
 export type VolunteerSubject = { kind: 'volunteer'; id: string };
-export type Subject = ApplicationSubject | SubmissionSubject | VolunteerSubject;
+/** A Partner's History records link changes; it has no status either. */
+export type PartnerSubject = { kind: 'partner'; id: string };
+export type Subject =
+	ApplicationSubject | SubmissionSubject | VolunteerSubject | PartnerSubject;
 /** The subjects a status change can be recorded against. */
 export type StatusSubject = ApplicationSubject | SubmissionSubject;
 
@@ -93,11 +98,17 @@ export type VolunteerEventInput = Omit<
 	EventFields<VolunteerEventType, never>,
 	'fromStatus' | 'toStatus'
 >;
+export type PartnerEventInput = Omit<
+	EventFields<PartnerEventType, never>,
+	'fromStatus' | 'toStatus'
+>;
 export type EventInput<S extends Subject> = S extends ApplicationSubject
 	? ApplicationEventInput
 	: S extends SubmissionSubject
 		? SubmissionEventInput
-		: VolunteerEventInput;
+		: S extends VolunteerSubject
+			? VolunteerEventInput
+			: PartnerEventInput;
 
 /**
  * What `transitionAndRecord` takes: the statuses are not the caller's to
@@ -198,6 +209,17 @@ const sources: {
 				type: event.type,
 			}),
 		belongsTo: (subject) => eq(volunteerEvent.volunteerId, subject.id),
+		status: null,
+	},
+	partner: {
+		table: partnerEvent,
+		insert: (executor, subject, event, shared) =>
+			executor.insert(partnerEvent).values({
+				...shared,
+				partnerId: subject.id,
+				type: event.type,
+			}),
+		belongsTo: (subject) => eq(partnerEvent.partnerId, subject.id),
 		status: null,
 	},
 };
@@ -303,10 +325,12 @@ export async function recordOutcome<S extends Subject>(
 		} as EventInput<S>);
 		return true;
 	} catch (error) {
-		console.error(
-			`Could not record the ${input.channel} outcome for ${subject.kind} ${subject.id}`,
+		console.error('Could not record an outcome', {
+			channel: input.channel,
+			kind: subject.kind,
+			id: String(subject.id).replace(/[\r\n]/g, ''),
 			error,
-		);
+		});
 		reportHandled(error, { area: 'history', tags: { channel: input.channel } });
 		return false;
 	}

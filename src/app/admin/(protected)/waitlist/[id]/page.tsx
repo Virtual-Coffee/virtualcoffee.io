@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { isId } from '@/db/ids';
 import { requirePermission, sessionCan } from '@/lib/access/adminAccess';
+import { getPartner } from '@/lib/partners/partners';
 import {
 	applicationSubject,
 	getApplication,
@@ -59,10 +60,13 @@ export default async function ApplicationDetailPage({
 		notFound();
 	}
 
-	const [entries, inviter] = await Promise.all([
+	const [entries, inviter, partner] = await Promise.all([
 		history(applicationSubject(applicationId)),
 		getApplicationInviter(application.inviteId),
+		application.partnerId ? getPartner(application.partnerId) : null,
 	]);
+	// The partner page is another Section's, so a `waitlist_reviewer` would 404.
+	const canOpenPartners = sessionCan(session, 'partners', 'read');
 
 	// A `waitlist_reviewer` holds this Section and not the roster, so the link
 	// would 404 for them.
@@ -103,7 +107,10 @@ export default async function ApplicationDetailPage({
 					</p>
 					<div className="d-flex flex-wrap gap-1">
 						<StatusBadge status={application.status} />
-						<SourceBadge source={application.source} />
+						<SourceBadge
+							source={application.source}
+							partnerName={partner?.name}
+						/>
 					</div>
 				</div>
 			</div>
@@ -130,10 +137,19 @@ export default async function ApplicationDetailPage({
 					<h2 className="h6 text-body-secondary mt-4">Details</h2>
 					<dl className="row small mb-0">
 						<dt className="col-sm-4">Source</dt>
-						<dd className="col-sm-8">{sourceLabel(application.source)}</dd>
+						<dd className="col-sm-8">
+							{partner && canOpenPartners ? (
+								<Link href={`/admin/partners/${partner.id}`}>
+									{sourceLabel(application.source, partner.name)}
+								</Link>
+							) : (
+								sourceLabel(application.source, partner?.name)
+							)}
+						</dd>
 						{/* Separate from Referrer below: that is free text the applicant
 						 * typed, this is the Volunteer who spent an Invite on them. */}
-						{application.source === 'volunteer_invite' && (
+						{/* By Invite, not source: a promoted row's source is the Partner. */}
+						{application.inviteId && (
 							<>
 								<dt className="col-sm-4">Invited by</dt>
 								<dd className="col-sm-8">

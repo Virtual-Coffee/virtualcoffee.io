@@ -4,6 +4,10 @@ import { getEvents } from '@/data/events';
 import { DISPLAY_ZONE } from '@/util/date';
 import { statusCounts } from '@/lib/waitlist/applications';
 import { recentEvents } from '@/lib/history/eventLog';
+import {
+	activePartnerCount,
+	activePartnerRemaining,
+} from '@/lib/partners/partners';
 import { activeVolunteerCount } from '@/lib/volunteers/volunteers';
 import type { Section } from '@/lib/access/permissions';
 import {
@@ -122,6 +126,15 @@ const CARDS: Record<Section, (() => Promise<DashboardCard>) | null> = {
 			],
 		};
 	},
+	partners: async () => ({
+		section: 'partners',
+		label: 'Partners',
+		href: '/admin/partners',
+		figures: [
+			{ count: await activePartnerCount(), label: 'active' },
+			{ count: await activePartnerRemaining(), label: 'remaining' },
+		],
+	}),
 	admins: null,
 };
 

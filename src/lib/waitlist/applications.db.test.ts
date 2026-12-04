@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { insertApplication } from '@/test/db/fixtures';
+import { insertApplication, insertPartner } from '@/test/db/fixtures';
 
 import { listApplications, type ListFilters } from './applications';
 import { ARCHIVE_STATUSES, QUEUE_STATUSES } from './applicationStatuses';
@@ -40,6 +40,28 @@ describe('listApplications ordering', () => {
 		await expect(
 			names({ ...byName, statuses: ARCHIVE_STATUSES }),
 		).resolves.toEqual(['Ada', 'Mia', 'Zed']);
+	});
+});
+
+describe('listApplications partner label', () => {
+	test('a Partner Link application carries its partner’s name, others null', async () => {
+		const stsd = await insertPartner({ name: 'STSD' });
+		await insertApplication({
+			name: 'Ada',
+			source: 'partner_invite',
+			partnerId: stsd.id,
+		});
+		await insertApplication({ name: 'Mia' });
+
+		const { rows } = await listApplications(byName);
+		expect(rows.map((row) => [row.name, row.partnerName])).toEqual([
+			['Ada', 'STSD'],
+			['Mia', null],
+		]);
+
+		await expect(
+			names({ ...byName, source: 'partner_invite' }),
+		).resolves.toEqual(['Ada']);
 	});
 });
 

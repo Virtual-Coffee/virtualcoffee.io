@@ -71,6 +71,7 @@ describe('what each role grants', () => {
 		['lunch_and_learn_organizer', 'lunchAndLearn'],
 		['coffee_table_organizer', 'coffeeTables'],
 		['event_organizer', 'events'],
+		['partner_manager', 'partners'],
 	])('%s holds %s, nothing else', (role, own) => {
 		expect(grants(role)).toEqual({ ...NONE, [own]: [true, true] });
 	});

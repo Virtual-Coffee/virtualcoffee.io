@@ -8,6 +8,8 @@ import {
 	inviteToken,
 	lunchAndLearnIdea,
 	membershipApplication,
+	partner,
+	partnerQuotaLedger,
 	pendingGrant,
 	user,
 	volunteer,
@@ -24,6 +26,8 @@ import { SEEDED_EMAILS, SEEDED_SLACK_IDS, SEEDED_USER_IDS } from './shared';
  */
 const OWNED = [
 	membershipApplication,
+	partnerQuotaLedger,
+	partner,
 	inviteToken,
 	invite,
 	volunteerInviteLedger,

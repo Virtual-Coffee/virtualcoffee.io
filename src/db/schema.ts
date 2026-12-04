@@ -232,6 +232,7 @@ export const applicationStatus = pgEnum('application_status', [
 export const applicationSource = pgEnum('application_source', [
 	'waitlist_signup',
 	'volunteer_invite',
+	'partner_invite',
 ]);
 
 /**
@@ -277,6 +278,10 @@ export const applicationEventType = pgEnum('application_event_type', [
 	'invite_completion_failed',
 	/** The spam heuristic held this submission; its signal is in the event body. */
 	'flagged_as_spam',
+	/** A new Member who came in through a Partner Link, skipping the Waitlist. */
+	'partner_joined',
+	/** An existing application promoted to Member by a Partner Link. */
+	'partner_promoted',
 ]);
 
 export const inviteTokenPurpose = pgEnum('invite_token_purpose', ['slack']);
@@ -599,6 +604,10 @@ export const membershipApplication = pgTable(
 		inviteId: uuid('invite_id').references(() => invite.id, {
 			onDelete: 'set null',
 		}),
+		/** Set when the application came in (or was promoted) through a Partner Link. */
+		partnerId: uuid('partner_id').references(() => partner.id, {
+			onDelete: 'set null',
+		}),
 
 		submittedAt: timestamp('submitted_at', { withTimezone: true })
 			.notNull()
@@ -667,6 +676,126 @@ export const inviteToken = pgTable(
 	},
 	(table) => [index('invite_token_application_id_idx').on(table.applicationId)],
 );
+
+/* -------------------------------------------------------------------------- */
+/* Partners and Partner Quota                                                 */
+/* -------------------------------------------------------------------------- */
+
+/** Why a movement of a Partner's quota was recorded; docs/adr/0021, in the pattern of docs/adr/0011. */
+export const partnerQuotaReason = pgEnum('partner_quota_reason', [
+	'grant',
+	'adjust',
+	'redeem',
+]);
+
+/**
+ * An organisation given one reusable, quota-limited link into Virtual Coffee.
+ * `code` is stored readable so the link can be copied again; rotating replaces
+ * it. Mutable, unlike the ledger below.
+ */
+export const partner = pgTable('partner', {
+	id: uuid('id').primaryKey().$defaultFn(newId),
+	name: text('name').notNull(),
+	code: text('code').notNull().unique(),
+	/** Set while the link is switched off; the code and ledger are kept. */
+	disabledAt: timestamp('disabled_at', { withTimezone: true }),
+	createdByUserId: text('created_by_user_id').references(() => user.id, {
+		onDelete: 'set null',
+	}),
+	createdAt: timestamp('created_at', { withTimezone: true })
+		.notNull()
+		.defaultNow(),
+	updatedAt: timestamp('updated_at', { withTimezone: true })
+		.notNull()
+		.defaultNow(),
+});
+
+/**
+ * Every movement of a Partner's quota. Append-only, the balance is
+ * `SUM(delta)`: the volunteer ledger's pattern (docs/adr/0011).
+ */
+export const partnerQuotaLedger = pgTable(
+	'partner_quota_ledger',
+	{
+		id: uuid('id').primaryKey().$defaultFn(newId),
+		partnerId: uuid('partner_id')
+			.notNull()
+			.references(() => partner.id, { onDelete: 'restrict' }),
+		delta: integer('delta').notNull(),
+		reason: partnerQuotaReason('reason').notNull(),
+		/** The application a `redeem` spent a slot on; null on every other reason. */
+		applicationId: uuid('application_id'),
+		/** Null for `redeem`, which an applicant triggers. */
+		actorUserId: text('actor_user_id').references(() => user.id, {
+			onDelete: 'set null',
+		}),
+		body: text('body'),
+		createdAt: timestamp('created_at', { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => [
+		// Named by hand: drizzle's generated name would pass 63 characters.
+		foreignKey({
+			name: 'partner_quota_ledger_application_id_fkey',
+			columns: [table.applicationId],
+			foreignColumns: [membershipApplication.id],
+		}).onDelete('restrict'),
+		/** A slot is spent on an application at most once. */
+		uniqueIndex('partner_quota_ledger_redeem_idx')
+			.on(table.applicationId)
+			.where(sql`reason = 'redeem'`),
+		/** `redeem` names its application; nothing else does. */
+		check(
+			'partner_quota_ledger_reason_keys',
+			sql`(${table.reason} = 'redeem' AND ${table.applicationId} IS NOT NULL)
+				OR (${table.reason} <> 'redeem' AND ${table.applicationId} IS NULL)`,
+		),
+		check(
+			'partner_quota_ledger_sign_by_reason',
+			sql`(${table.reason} = 'grant' AND ${table.delta} > 0)
+				OR (${table.reason} = 'redeem' AND ${table.delta} = -1)
+				OR (${table.reason} = 'adjust' AND ${table.delta} <> 0)`,
+		),
+		index('partner_quota_ledger_partner_id_idx').on(table.partnerId),
+	],
+);
+
+export const partnerEventType = pgEnum('partner_event_type', [
+	'created',
+	'link_rotated',
+	'link_disabled',
+	'link_enabled',
+]);
+
+/**
+ * A Partner's History: what happened to its link. Quota movements are ledger
+ * rows already and are not repeated here. No status columns, like
+ * `volunteer_event`.
+ */
+export const partnerEvent = pgTable(
+	'partner_event',
+	{
+		id: uuid('id').primaryKey().$defaultFn(newId),
+		partnerId: uuid('partner_id')
+			.notNull()
+			.references(() => partner.id, { onDelete: 'cascade' }),
+		actorUserId: text('actor_user_id').references(() => user.id, {
+			onDelete: 'set null',
+		}),
+		type: partnerEventType('type').notNull(),
+		/** The maintainer's reason for a rotation or a disable. */
+		body: text('body'),
+		createdAt: timestamp('created_at', { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => [index('partner_event_partner_id_idx').on(table.partnerId)],
+);
+
+export type Partner = typeof partner.$inferSelect;
+export type PartnerQuotaMovement = typeof partnerQuotaLedger.$inferSelect;
+export type PartnerEventType = (typeof partnerEventType.enumValues)[number];
 
 export type MembershipApplication = typeof membershipApplication.$inferSelect;
 export type NewMembershipApplication =
