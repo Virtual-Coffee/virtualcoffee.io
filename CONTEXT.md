@@ -45,7 +45,8 @@ admitted, and unlike Lapsed someone chose it.
 _Avoid_: Rejected, denied
 
 **Suspected Spam**:
-An application from `/join` whose name or email matched the bot signature. It
+An application from `/join` whose name, email or missing interaction evidence
+matched the bot signature. It
 is held in **Quarantine** until a reviewer releases it to the Waitlist or
 declines it; `docs/adr/0017`.
 _Avoid_: Spam (unproven), rejected, blocked

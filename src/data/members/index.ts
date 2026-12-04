@@ -195,7 +195,7 @@ async function loadUserData(
 		}
 
 		if (!returnObject.bio) {
-			returnObject.bio = await sanitizeHtml(github.bioHTML || '');
+			returnObject.bio = sanitizeHtml(github.bioHTML || '');
 		} else {
 			returnObject.bio = await parseMarkdown(returnObject.bio);
 		}

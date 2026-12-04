@@ -711,7 +711,11 @@ describe('resendSlackInvite', () => {
 });
 
 describe('submit', () => {
-	const ada = { name: 'Ada Lovelace', email: 'ada@example.test' };
+	const ada = {
+		name: 'Ada Lovelace',
+		email: 'ada@example.test',
+		interaction: 12,
+	};
 
 	/** The one application written, as the row holds it. */
 	async function onlyRow() {

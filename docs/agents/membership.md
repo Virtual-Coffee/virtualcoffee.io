@@ -38,7 +38,8 @@ Each table has one writer; go through it.
 
 - `/join` and the four public forms (`/report-coc-violation`, `/volunteer-at-virtual-coffee`, `/lunch-and-learn-idea`, `/start-coffee-table-group`) are `force-dynamic`: the spam guard (`src/util/forms/spamGuard.ts`) signs a per-render token that prerendering would bake into cached HTML.
 - Every form action opens with `intake()` (`src/util/forms/intake.ts`), which owns that guard and the schema parse; shared fields are in `src/util/forms/fields.ts`.
-- A `/join` submission that `suspectSpam()` matches is quarantined as `suspected_spam`: kept, and not announced — `docs/adr/0017`.
+- A `/join` submission that `suspectSpam()` matches (name, email, or no interaction evidence) is quarantined as `suspected_spam`: kept, and not announced — `docs/adr/0017`.
+- `intake()` drops a post without a same-site `Origin` like a honeypot hit; a test that calls an action directly gets one from `src/test/requestHeaders.ts` — `docs/adr/0017`.
 
 ## Schema & ids
 

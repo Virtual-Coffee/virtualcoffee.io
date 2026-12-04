@@ -1,6 +1,7 @@
 'use client';
 
 import { CodeOfConduct, Field, Submit, TextArea } from '@/components/forms';
+import { InteractionEvidence } from '@/util/forms/InteractionEvidence';
 import { SpamGuardFields } from '@/util/forms/SpamGuardFields';
 import { useFormAction } from '@/util/forms/useFormAction';
 import { submitMembershipApplication } from './action';
@@ -111,6 +112,7 @@ export function JoinForm({
 
 			<CodeOfConduct error={fieldError('agree')} />
 			<SpamGuardFields token={state?.spamToken ?? spamToken} />
+			<InteractionEvidence />
 
 			<Submit pending={pending} />
 		</form>

@@ -54,7 +54,7 @@ export default async function AdminSignInPage() {
 				<>
 					<h1 className="h3">Maintainer sign-in</h1>
 					<p>Admin uses your Virtual Coffee Slack account.</p>
-					{slackAuthConfigured ? (
+					{slackAuthConfigured && slackTeamId ? (
 						<SignInButton teamId={slackTeamId} />
 					) : (
 						<SlackNotConfigured />

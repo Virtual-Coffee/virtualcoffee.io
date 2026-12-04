@@ -25,6 +25,8 @@ import {
 	githubUsername,
 	invalidFields,
 } from '@/util/forms/parse';
+import { INTERACTION_FIELD } from '@/util/forms/spamGuardFieldNames';
+import { parseInteractions } from '@/util/forms/spamHeuristics';
 import type { FormState } from '@/util/forms/types';
 import { siteUrl } from '@/util/url.server';
 
@@ -41,13 +43,18 @@ const schema = z.object({
 	codeInterests: z.string().trim().max(5000).optional(),
 	virtualCoffee: z.string().trim().max(5000).optional(),
 	agree: agree(),
+	[INTERACTION_FIELD]: z
+		.string()
+		.max(64)
+		.optional()
+		.transform(parseInteractions),
 });
 
 export async function submitMembershipApplication(
 	_state: FormState,
 	formData: FormData,
 ): Promise<FormState> {
-	const parsed = intake(formData, { schema, thanks: THANKS });
+	const parsed = await intake(formData, { schema, thanks: THANKS });
 	if (!parsed.ok) return parsed.state;
 
 	// A Partner Link wins over a Claim Link if a URL somehow carries both: the
