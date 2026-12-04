@@ -16,7 +16,6 @@ export const PARTNER_APPLICATION_COUNT = 2;
 export async function seedPartners() {
 	const live = await insertPartner({
 		name: 'STSD',
-		program: 'OSWeave',
 		code: 'seed-partner-stsd',
 		createdByUserId: PARTNER_MANAGER.id,
 		grant: 10,
@@ -85,7 +84,6 @@ export async function seedPartners() {
 
 	await insertPartner({
 		name: 'Open Roots',
-		program: 'OSWeave',
 		code: 'seed-partner-open-roots',
 		createdByUserId: ADMIN.id,
 		disabledAt: daysAgo(2),

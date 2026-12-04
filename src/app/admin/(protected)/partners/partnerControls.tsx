@@ -46,7 +46,6 @@ export function CopyLink({ url }: { url: string }) {
 export function CreatePartnerForm() {
 	const { run, pending, feedback } = useAction();
 	const [name, setName] = useState('');
-	const [program, setProgram] = useState('');
 	const [grant, setGrant] = useState('10');
 	const parsedGrant = Number(grant.trim());
 	const validGrant =
@@ -59,37 +58,28 @@ export function CreatePartnerForm() {
 				<form
 					onSubmit={(event) => {
 						event.preventDefault();
-						run(() => createPartner(name, program, parsedGrant), {
+						run(() => createPartner(name, parsedGrant), {
 							onSuccess: () => {
 								setName('');
-								setProgram('');
 							},
 						});
 					}}
 				>
 					<div className="mb-3">
 						<label className="form-label" htmlFor="partner-name">
-							Name
+							Partner Name
 						</label>
 						<input
 							id="partner-name"
 							className="form-control"
+							aria-describedby="partner-name-hint"
 							value={name}
 							disabled={pending}
 							onChange={(event) => setName(event.target.value)}
 						/>
-					</div>
-					<div className="mb-3">
-						<label className="form-label" htmlFor="partner-program">
-							Program
-						</label>
-						<input
-							id="partner-program"
-							className="form-control"
-							value={program}
-							disabled={pending}
-							onChange={(event) => setProgram(event.target.value)}
-						/>
+						<div id="partner-name-hint" className="form-text">
+							Shown to applicants on the join page and in their welcome email.
+						</div>
 					</div>
 					<div className="mb-3">
 						<label className="form-label" htmlFor="partner-grant">
@@ -112,7 +102,7 @@ export function CreatePartnerForm() {
 					<button
 						type="submit"
 						className="btn btn-primary"
-						disabled={pending || !name.trim() || !program.trim() || !validGrant}
+						disabled={pending || !name.trim() || !validGrant}
 					>
 						{pending ? 'Creating…' : 'Create partner'}
 					</button>

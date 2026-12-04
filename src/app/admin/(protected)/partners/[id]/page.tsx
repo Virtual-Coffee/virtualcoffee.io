@@ -63,7 +63,6 @@ export default async function PartnerDetailPage({
 				<h1 className="h4 mb-0">{partner.name}</h1>
 				<PartnerStateBadge disabledAt={partner.disabledAt} />
 			</div>
-			<p className="text-body-secondary mb-2">{partner.program}</p>
 			<div className="mb-4">
 				<CopyLink url={partnerLinkUrl(partner.code)} />
 			</div>

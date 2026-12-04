@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "79ae6753-31fa-428e-a8b9-10fde0ad6383",
+  "id": "443a5f35-4366-4c26-964c-68287f3ae578",
   "prevIds": [
     "d08671cf-cdda-42bd-8b16-9643fd911df1"
   ],
@@ -1771,19 +1771,6 @@
       "generated": null,
       "identity": null,
       "name": "name",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "partner"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "program",
       "entityType": "columns",
       "schema": "public",
       "table": "partner"

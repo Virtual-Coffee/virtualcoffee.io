@@ -696,7 +696,6 @@ export const partnerQuotaReason = pgEnum('partner_quota_reason', [
 export const partner = pgTable('partner', {
 	id: uuid('id').primaryKey().$defaultFn(newId),
 	name: text('name').notNull(),
-	program: text('program').notNull(),
 	code: text('code').notNull().unique(),
 	/** Set while the link is switched off; the code and ledger are kept. */
 	disabledAt: timestamp('disabled_at', { withTimezone: true }),

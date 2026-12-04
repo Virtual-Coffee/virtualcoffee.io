@@ -36,7 +36,6 @@ describe('createPartner', () => {
 		const { id } = await insertUser();
 		const created = await createPartner({
 			name: ' STSD ',
-			program: 'OSWeave',
 			initialGrant: 25,
 			actorUserId: id,
 		});
@@ -45,7 +44,6 @@ describe('createPartner', () => {
 			ok: true,
 			partner: expect.objectContaining({
 				name: 'STSD',
-				program: 'OSWeave',
 				disabledAt: null,
 				createdByUserId: id,
 				code: expect.schemaMatching(z.string().regex(/^[\w-]{22}$/)),
@@ -61,7 +59,6 @@ describe('createPartner', () => {
 			await expect(
 				createPartner({
 					name: 'STSD',
-					program: 'OSWeave',
 					initialGrant,
 					actorUserId: null,
 				}),
@@ -70,11 +67,10 @@ describe('createPartner', () => {
 		},
 	);
 
-	test('refuses a blank name or program', async () => {
+	test('refuses a blank name', async () => {
 		await expect(
 			createPartner({
 				name: '  ',
-				program: 'OSWeave',
 				initialGrant: 5,
 				actorUserId: null,
 			}),
@@ -84,7 +80,6 @@ describe('createPartner', () => {
 	test('gives each Partner its own code', async () => {
 		const input = {
 			name: 'A',
-			program: 'P',
 			initialGrant: 1,
 			actorUserId: null,
 		};

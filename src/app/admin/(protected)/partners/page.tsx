@@ -40,8 +40,7 @@ export default async function PartnersPage() {
 							<table className="table table-hover align-middle mb-0">
 								<thead>
 									<tr>
-										<th scope="col">Partner</th>
-										<th scope="col">Program</th>
+										<th scope="col">Partner Name</th>
 										<th scope="col" className="text-end">
 											Remaining
 										</th>
@@ -60,7 +59,6 @@ export default async function PartnersPage() {
 													{row.name}
 												</Link>
 											</td>
-											<td>{row.program}</td>
 											<td className="text-end">{row.remaining}</td>
 											<td className="text-end">{row.redeemedCount}</td>
 											<td>

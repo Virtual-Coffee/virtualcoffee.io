@@ -5,7 +5,6 @@ ALTER TYPE "application_source" ADD VALUE 'partner_invite';--> statement-breakpo
 CREATE TABLE "partner" (
 	"id" uuid PRIMARY KEY,
 	"name" text NOT NULL,
-	"program" text NOT NULL,
 	"code" text NOT NULL UNIQUE,
 	"disabled_at" timestamp with time zone,
 	"created_by_user_id" text,

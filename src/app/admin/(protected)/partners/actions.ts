@@ -29,7 +29,6 @@ function revalidate(partnerId?: string) {
 
 const createSchema = z.object({
 	name: z.string().trim().min(1, 'Give the partner a name.').max(200),
-	program: z.string().trim().min(1, 'Name the program.').max(200),
 	initialGrant: z
 		.number('Give a whole number of members.')
 		.int('Give a whole number of members.')
@@ -39,12 +38,11 @@ const createSchema = z.object({
 
 export async function createPartner(
 	name: string,
-	program: string,
 	initialGrant: number,
 ): Promise<ActionResult> {
 	const session = await requirePermission('partners', 'manage');
 
-	const parsed = createSchema.safeParse({ name, program, initialGrant });
+	const parsed = createSchema.safeParse({ name, initialGrant });
 	if (!parsed.success) {
 		return {
 			ok: false,

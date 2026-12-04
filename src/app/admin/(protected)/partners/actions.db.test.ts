@@ -51,7 +51,7 @@ describe('every action', () => {
 		await signInAs('waitlist_reviewer');
 
 		for (const act of [
-			() => createPartner('STSD', 'Scholars', 5),
+			() => createPartner('STSD', 5),
 			() => rotatePartnerLink(id),
 			() => setPartnerDisabled(id, true),
 			() => adjustPartnerQuota(id, 1, 'why'),
@@ -70,7 +70,7 @@ describe('every action', () => {
 
 	test('an admin is allowed', async () => {
 		await signInAs('admin');
-		await expect(createPartner('STSD', 'Scholars', 5)).resolves.toMatchObject({
+		await expect(createPartner('STSD', 5)).resolves.toMatchObject({
 			ok: true,
 		});
 	});
@@ -80,7 +80,7 @@ describe('createPartner', () => {
 	test('writes the partner and its opening grant, by the actor', async () => {
 		const actor = await signInAs('partner_manager');
 
-		await expect(createPartner('  STSD ', ' Scholars ', 5)).resolves.toEqual({
+		await expect(createPartner('  STSD ', 5)).resolves.toEqual({
 			ok: true,
 			message: 'STSD added.',
 		});
@@ -90,7 +90,6 @@ describe('createPartner', () => {
 			.from(partner)
 			.where(eq(partner.name, 'STSD'));
 		expect(row).toMatchObject({
-			program: 'Scholars',
 			createdByUserId: actor.userId,
 			disabledAt: null,
 		});
@@ -105,18 +104,15 @@ describe('createPartner', () => {
 	});
 
 	test.each([
-		['a blank name', ' ', 'Scholars', 5],
-		['a blank program', 'STSD', ' ', 5],
-		['a grant of zero', 'STSD', 'Scholars', 0],
-		['a fractional grant', 'STSD', 'Scholars', 1.5],
-		['a negative grant', 'STSD', 'Scholars', -2],
-	])('refuses %s', async (_label, name, program, grant) => {
-		await expect(createPartner(name, program, grant)).resolves.toEqual(
+		['a blank name', ' ', 5],
+		['a grant of zero', 'STSD', 0],
+		['a fractional grant', 'STSD', 1.5],
+		['a negative grant', 'STSD', -2],
+	])('refuses %s', async (_label, name, grant) => {
+		await expect(createPartner(name, grant)).resolves.toEqual(
 			expect.schemaMatching(failure),
 		);
-		await expect(
-			db().select().from(partner).where(eq(partner.program, program)),
-		).resolves.toEqual([]);
+		await expect(db().select().from(partner)).resolves.toEqual([]);
 	});
 });
 

@@ -66,15 +66,12 @@ export type CreatedPartner =
 /** The Partner and its opening `grant` row, in one transaction. */
 export async function createPartner(input: {
 	name: string;
-	program: string;
 	initialGrant: number;
 	actorUserId: string | null;
 }): Promise<CreatedPartner> {
 	const name = input.name.trim();
-	const program = input.program.trim();
 	if (
 		!name ||
-		!program ||
 		!Number.isInteger(input.initialGrant) ||
 		input.initialGrant < 1
 	) {
@@ -86,7 +83,6 @@ export async function createPartner(input: {
 			.insert(partner)
 			.values({
 				name,
-				program,
 				code: newCode(),
 				createdByUserId: input.actorUserId,
 			})

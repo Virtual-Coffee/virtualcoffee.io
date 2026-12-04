@@ -349,7 +349,6 @@ export async function insertPartner(
 		.insert(partner)
 		.values({
 			name: `Partner ${n}`,
-			program: 'OSWeave',
 			code: `partner-code-${n}`,
 			...given(rest),
 		})
