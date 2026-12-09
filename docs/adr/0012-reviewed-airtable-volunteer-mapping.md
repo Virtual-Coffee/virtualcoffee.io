@@ -48,7 +48,8 @@ contradictory.
 people's names with Slack member ids; it is not a policy and the site never
 reads it, so unlike `src/data/bots.ts` it does not earn a place in git history.
 The cost is that the mapping cannot be re-verified from the repository later;
-the README says how to regenerate it.
+`scripts/airtable/README.md` said how to regenerate it, and like the scripts it
+now lives only in git history (see Consequences).
 
 ## Consequences
 
@@ -74,3 +75,5 @@ the README says how to regenerate it.
 - `importMembership.ts` must run first: this script attributes the Invites
   that one creates, and against an empty `invite` table reports
   `Attributed 0`.
+- The scripts were removed after the cut-over; see git history before the
+  commit that deleted `scripts/airtable/`.
