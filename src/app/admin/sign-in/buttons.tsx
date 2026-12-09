@@ -15,7 +15,7 @@ export function SignInButton({
 	teamId,
 }: {
 	callbackURL?: string;
-	teamId?: string;
+	teamId: string;
 }) {
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -37,9 +37,10 @@ export function SignInButton({
 					const result = await signIn.social({
 						provider: 'slack',
 						callbackURL,
-						// Slack's workspace picker otherwise shows before login;
-						// `team` sends the user straight to this workspace's sign-in.
-						...(teamId && { additionalParams: { team: teamId } }),
+						// Slack's "enter your workspace URL" screen otherwise shows
+						// before login; `team` sends the user straight to this
+						// workspace's sign-in.
+						additionalParams: { team: teamId },
 					});
 					if (result?.error) {
 						// Most likely cause is a Slack account outside the Virtual Coffee

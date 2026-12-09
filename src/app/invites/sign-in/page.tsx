@@ -5,7 +5,7 @@ import DefaultLayout from '@/components/layouts/DefaultLayout';
 import { SignInButton, SignOutButton } from '@/app/admin/sign-in/buttons';
 import { SlackNotConfigured, TestUserPanel } from '@/app/admin/testUserPanel';
 import { getSession } from '@/lib/access/adminAccess';
-import { slackAuthConfigured } from '@/lib/access/auth';
+import { slackAuthConfigured, slackTeamId } from '@/lib/access/auth';
 import { isVolunteer } from '@/lib/access/volunteerAccess';
 
 export const dynamic = 'force-dynamic';
@@ -84,8 +84,8 @@ export default async function VolunteerSignInPage({
 				<>
 					<h1 className="h3">Volunteer sign-in</h1>
 					<p>Inviting people uses your Virtual Coffee Slack account.</p>
-					{slackAuthConfigured ? (
-						<SignInButton callbackURL="/invites" />
+					{slackAuthConfigured && slackTeamId ? (
+						<SignInButton callbackURL="/invites" teamId={slackTeamId} />
 					) : (
 						<SlackNotConfigured />
 					)}
