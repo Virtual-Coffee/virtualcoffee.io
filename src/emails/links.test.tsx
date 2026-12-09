@@ -149,8 +149,6 @@ test('netlify.toml parses and the emails link back to the site', () => {
 		expect.arrayContaining([
 			['coffeeInvite', `${origin}/join-coffee?day=tuesday`],
 			['coffeeInvite', `${origin}/join-coffee?day=thursday`],
-			['partnerWelcome', `${origin}/join-coffee?day=tuesday`],
-			['partnerWelcome', `${origin}/join-coffee?day=thursday`],
 		]),
 	);
 });

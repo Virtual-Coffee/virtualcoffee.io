@@ -3,7 +3,7 @@ import { Link, Text } from 'react-email';
 import { firstName } from '@/lib/email/name';
 import { styles } from '@/lib/email/styles';
 import { defineEmail } from '@/lib/email/template';
-import { CoffeeMeetingButtons, HandbookButton, SlackJoin } from './parts';
+import { CoffeeMeetingTimes, HandbookButton, SlackJoin } from './parts';
 
 export type PartnerWelcomeProps = { name: string; inviteUrl: string };
 
@@ -32,7 +32,11 @@ export function Content({ name, inviteUrl }: PartnerWelcomeProps) {
 				We meet on Zoom twice a week for an hour, and you&rsquo;re welcome at
 				either:
 			</Text>
-			<CoffeeMeetingButtons />
+			<CoffeeMeetingTimes />
+			<Text style={styles.text}>
+				We&rsquo;ll post the link to join in the #vc-events channel on Slack 10
+				minutes before each one starts.
+			</Text>
 			<Text style={styles.text}>
 				Please direct any questions you have to{' '}
 				<Link href="mailto:hello@virtualcoffee.io">hello@virtualcoffee.io</Link>

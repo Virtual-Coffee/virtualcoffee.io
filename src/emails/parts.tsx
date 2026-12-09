@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Button, Text } from 'react-email';
 
 import { styles } from '@/lib/email/styles';
@@ -37,26 +38,35 @@ export function SlackJoin({ inviteUrl }: { inviteUrl: string }) {
 	);
 }
 
+const COFFEE_MEETINGS = [
+	{ day: 'tuesday', label: 'Tuesdays at 9:00 AM Eastern' },
+	{ day: 'thursday', label: 'Thursdays at 12:00 PM Eastern (Noon)' },
+];
+
 /** The two weekly meetings, each a `/join-coffee?day=` link. */
 export function CoffeeMeetingButtons() {
+	return COFFEE_MEETINGS.map(({ day, label }) => (
+		<Text key={day} style={styles.text}>
+			<Button
+				href={`${siteUrl()}/join-coffee?day=${day}`}
+				style={styles.button}
+			>
+				{label}
+			</Button>
+		</Text>
+	));
+}
+
+/** The two weekly meetings as text, for someone who gets the links in Slack. */
+export function CoffeeMeetingTimes() {
 	return (
-		<>
-			<Text style={styles.text}>
-				<Button
-					href={`${siteUrl()}/join-coffee?day=tuesday`}
-					style={styles.button}
-				>
-					Tuesdays at 9:00 AM Eastern
-				</Button>
-			</Text>
-			<Text style={styles.text}>
-				<Button
-					href={`${siteUrl()}/join-coffee?day=thursday`}
-					style={styles.button}
-				>
-					Thursdays at 12:00 PM Eastern (Noon)
-				</Button>
-			</Text>
-		</>
+		<Text style={styles.text}>
+			{COFFEE_MEETINGS.map(({ day, label }, index) => (
+				<Fragment key={day}>
+					{index > 0 && <br />}
+					<strong>{label}</strong>
+				</Fragment>
+			))}
+		</Text>
 	);
 }

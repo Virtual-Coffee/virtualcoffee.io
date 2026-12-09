@@ -207,7 +207,7 @@ describe('welcome', () => {
 });
 
 describe('partnerWelcome', () => {
-	test('names OSWeave and carries the handbook, the Slack skip line and both meetings', async () => {
+	test('names OSWeave and carries the handbook, the Slack skip line and both meeting times without links', async () => {
 		await expect(
 			renderEmail(partnerWelcome, {
 				name: 'Ada',
@@ -221,13 +221,13 @@ describe('partnerWelcome', () => {
 						.includes(
 							'href="https://virtualcoffee.io/resources/virtual-coffee-handbook"',
 						)
-						.includes('href="https://virtualcoffee.io/join-coffee?day=tuesday"')
-						.includes(
-							'href="https://virtualcoffee.io/join-coffee?day=thursday"',
-						),
+						.refine((html) => !html.includes('/join-coffee')),
 					text: z
 						.string()
 						.includes('joined through OSWeave')
+						.includes('Tuesdays at 9:00 AM Eastern')
+						.includes('Thursdays at 12:00 PM Eastern (Noon)')
+						.includes('#vc-events')
 						.includes('Already in Virtual Coffee’s Slack? Skip the button.'),
 				}),
 			),
