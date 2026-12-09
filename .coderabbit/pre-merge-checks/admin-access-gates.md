@@ -14,4 +14,4 @@ Every page, route handler and exported server action under src/app/admin/ that t
 
 Exempt: src/app/admin/sign-in/, the `(protected)` layout, and the dashboard at `(protected)/page.tsx`, which use `requireSession()` or `getSession()`. Client components and modules with no page, route or server action pass.
 
-Fail if one is ungated, or if a mutation asks only for `read`. Name the file and function.
+Fail if one is ungated, if it names a Section that does not own the data it touches (CoC reports need `coc`), or if a mutation asks only for `read`. Name the file and function.
