@@ -1,0 +1,162 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+#
+# Who CodeRabbit answers is set in its dashboard, not here; check there first
+# when it silently skips a PR. Non-major Renovate PRs carry `skip-review`
+# (renovate.json), so only majors are reviewed.
+language: en-US
+
+reviews:
+  profile: chill
+  # Requests changes on blocking findings, approves once they're resolved;
+  # the main ruleset still requires a human code-owner review.
+  auto_approvals:
+    enabled: true
+  commit_status: true
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  sequence_diagrams: true
+  suggested_labels: false
+  suggested_reviewers: false
+  estimate_code_review_effort: false
+  poem: false
+  in_progress_fortune: false
+  auto_review:
+    enabled: true
+    drafts: false
+    # Any target branch, not just main: stacked PRs target their parent layer.
+    base_branches:
+      - '.*'
+    labels:
+      - '!skip-review'
+    ignore_usernames:
+      - 'dependabot[bot]'
+      - 'allcontributors[bot]'
+      - 'github-actions[bot]'
+      - 'virtual-coffee-ci[bot]'
+  # Committed on purpose (docs/adr/0001), generated (docs/bot-list.md) or a
+  # frozen data snapshot.
+  path_filters:
+    - '!pnpm-lock.yaml'
+    - '!drizzle/**/snapshot.json'
+    - '!src/data/bots.ts'
+    - '!src/data/monthlyChallenges/data/**'
+    - '!src/data/podcast/episodes.json'
+  path_instructions:
+    - path: '**'
+      instructions: >-
+        Keep comments short: one or two sentences plus file:line. Where a rule
+        cites an ADR under docs/adr/, link the ADR instead of restating it.
+        PRs may target a parent branch rather than main (stacked PRs); review
+        only the diff against the PR base. Before flagging a race, missing
+        retry or stale read, check the ADR or code comment at that site:
+        documented best-effort checks and post-commit sends are intentional.
+        If you still disagree, cite the ADR. When a PR bumps any dependency to
+        a new major version, read its release notes or changelog and check
+        this repo's usages for breaking changes; flag code that must change,
+        not the bump itself.
+    - path: '**'
+      instructions: >-
+        CONTEXT.md vocabulary governs identifiers, comments, docs and /admin
+        UI. Public copy is exempt: src/app/join/**, src/emails/**, the public
+        form pages, src/content/**, and labels naming external products (e.g.
+        Google Calendar). A terminology finding is never merge-blocking.
+    - path: 'src/**'
+      instructions: >-
+        HTML from any external source passes through src/util/sanitizeCmsData.ts,
+        the one allowlist; do not add a second sanitizer or rehype-sanitize
+        config.
+    - path: 'src/**/*.tsx'
+      instructions: >-
+        dangerouslySetInnerHTML takes only output of sanitizeCmsData (lint rule
+        vc/no-raw-dangerously-set-inner-html).
+    - path: 'src/instrumentation*.ts'
+      instructions: &sentry >-
+        Every Sentry init passes the shared dataCollection from
+        src/sentryDataCollection.ts, and that baseline is not loosened; the CoC
+        report form must not reach Sentry (docs/adr/0015).
+    - path: 'sentry.*.config.ts'
+      instructions: *sentry
+    - path: 'src/sentryDataCollection*.ts'
+      instructions: *sentry
+    - path: 'src/app/global-error.tsx'
+      instructions: *sentry
+    - path: 'src/app/report-coc-violation/**'
+      instructions: *sentry
+    - path: 'next.config.mjs'
+      instructions: *sentry
+    - path: 'src/data/**'
+      instructions: >-
+        A new external fetch in src/data/ is a defineSource() from
+        src/data/source.ts, which owns the mock gate and the tagged
+        unstable_cache.
+    - path: 'src/data/bots.ts'
+      instructions: &botList >-
+        src/data/bots.ts is generated from src/data/botOverrides.ts by pnpm
+        build-bot-list and checked in; never hand-edit it.
+    - path: 'src/data/botOverrides.ts'
+      instructions: *botList
+    - path: 'netlify/edge-functions/block-bots.ts'
+      instructions: *botList
+    - path: 'next.config.mjs'
+      instructions: &redirects >-
+        URL redirects belong in netlify.toml, not next.config.mjs.
+    - path: 'netlify.toml'
+      instructions: *redirects
+    - path: 'src/content/members/**'
+      instructions: >-
+        Member files export a MemberObject whose github field matches the
+        filename and export identifier (vc/member-file-identity); emoji must be
+        standard Unicode.
+
+# Each ADR is read for reviews of the code it governs (applyTo). A new ADR gets
+# an entry here — docs/agents/domain.md.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - files: 'CONTEXT.md'
+        applyTo: '**'
+      - files: 'docs/adr/0001-netlify-database-for-membership.md'
+        applyTo: 'drizzle/**,drizzle.config.ts,src/db/**,netlify.toml'
+      - files: 'docs/adr/0002-membership-data-separate-from-vc-data.md'
+        applyTo: 'src/data/podcast*,src/db/**'
+      - files: 'docs/adr/0003-authorization-in-layouts-not-proxy.md'
+        applyTo: 'src/app/admin/**,src/lib/access/**'
+      - files: 'docs/adr/0004-retiring-airtable.md'
+        applyTo: 'src/data/monthlyChallenges/**,src/app/monthlychallenges/**'
+      - files: 'docs/adr/0005-persist-then-notify.md'
+        applyTo: 'src/app/join/**,src/app/report-coc-violation/**,src/app/volunteer-at-virtual-coffee/**,src/app/lunch-and-learn-idea/**,src/app/start-coffee-table-group/**,src/util/forms/**,src/lib/history/**,src/lib/submissions/**'
+      - files: 'docs/adr/0006-role-based-admin-access.md'
+        applyTo: 'src/app/admin/**,src/lib/access/**,src/lib/admin/**'
+      - files: 'docs/adr/0007-real-data-previews-behind-production-auth.md'
+        applyTo: 'src/lib/outbound.ts,src/lib/access/**,src/app/admin/sign-in/**,netlify.toml'
+      - files: 'docs/adr/0008-uuidv7-primary-keys.md'
+        applyTo: 'src/db/**,src/lib/**,src/app/admin/**'
+      - files: 'docs/adr/0009-pending-grants-by-slack-member-id.md'
+        applyTo: 'src/lib/access/**,src/app/admin/(protected)/user-management/**'
+      - files: 'docs/adr/0010-volunteer-access-outside-the-section-model.md'
+        applyTo: 'src/app/invites/**,src/lib/access/**'
+      - files: 'docs/adr/0011-append-only-invite-ledger.md'
+        applyTo: 'src/lib/volunteers/**,src/app/admin/(protected)/volunteers/**,src/app/invites/**,drizzle/**'
+      - files: 'docs/adr/0012-reviewed-airtable-volunteer-mapping.md'
+        applyTo: 'scripts/airtable/**,src/lib/volunteers/**'
+      - files: 'docs/adr/0013-outbound-mail-outside-production.md'
+        applyTo: 'src/lib/outbound.ts,src/lib/email/**,src/lib/slack/**,src/lib/github/**,.env.example'
+      - files: 'docs/adr/0014-google-calendar-is-the-events-system-of-record.md'
+        applyTo: 'src/data/events.ts,src/lib/events/**,src/app/admin/(protected)/events/**'
+      - files: 'docs/adr/0015-error-monitoring-with-sentry.md'
+        applyTo: 'src/instrumentation*.ts,src/lib/monitoring/**,sentry.*.config.ts,src/sentryDataCollection*.ts,src/app/global-error.tsx,next.config.mjs'
+      - files: 'docs/adr/0016-slack-notifications-are-block-kit-containers.md'
+        applyTo: 'src/lib/slack/**,src/test/slack.ts'
+      - files: 'docs/adr/0017-suspected-spam-is-quarantined-not-dropped.md'
+        applyTo: 'src/app/join/**,src/lib/waitlist/**,src/util/forms/spamHeuristics*.ts,src/app/admin/(protected)/waitlist/**'
+      - files: 'docs/adr/0018-one-deploy-context-classifier.md'
+        applyTo: 'src/lib/deployContext.ts,src/lib/outbound.ts,src/lib/access/adminAccess.ts,netlify/edge-functions/**'
+      - files: 'docs/adr/0019-checked-internal-links.md'
+        applyTo: 'src/app/**,src/components/**,src/util/resourceHref.ts,src/util/simpleMdxPage.server.tsx,src/content/**,scripts/loadResourcePaths.ts,next.config.mjs,eslint.config.mjs'
+      - files: 'docs/bot-list.md'
+        applyTo: 'src/data/botOverrides.ts,src/data/bots.ts,netlify/edge-functions/block-bots.ts,.botlist-version.json'
+      - files: 'docs/agents/membership.md'
+        applyTo: 'src/db/**,src/lib/access/**,src/lib/history/**,src/lib/waitlist/**,src/lib/volunteers/**,src/lib/submissions/**,src/lib/outbound.ts,src/lib/slack/**,src/lib/email/**,src/lib/github/**,src/lib/events/**,src/util/forms/**,src/app/join/**,src/app/invites/**,src/app/admin/**,src/app/report-coc-violation/**,src/app/volunteer-at-virtual-coffee/**,src/app/lunch-and-learn-idea/**,src/app/start-coffee-table-group/**'
+      - files: 'docs/testing.md'
+        applyTo: '**/*.test.ts,**/*.test.tsx,vitest.config.*,src/test/**'
