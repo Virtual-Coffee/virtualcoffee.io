@@ -79,7 +79,7 @@ reviews:
         - files: 'docs/adr/0019-checked-internal-links.md'
           applyTo: 'src/app/**,src/components/**,src/util/resourceHref.ts,src/util/simpleMdxPage.server.tsx,src/content/**,scripts/loadResourcePaths.ts,next.config.mjs,eslint.config.mjs'
         - files: 'docs/adr/0021-partner-links-skip-both-approvals.md'
-          applyTo: 'src/lib/partners/**,src/lib/waitlist/lifecycle.ts,src/app/join/**,src/app/admin/(protected)/partners/**,src/emails/partnerWelcome.tsx,drizzle/**'
+          applyTo: 'src/lib/partners/**,src/lib/access/permissions.ts,src/db/schema.ts,src/lib/waitlist/lifecycle.ts,src/app/join/**,src/app/admin/(protected)/partners/**,src/emails/partnerWelcome.tsx,drizzle/**'
         - files: 'docs/bot-list.md'
           applyTo: 'src/data/botOverrides.ts,src/data/bots.ts,netlify/edge-functions/block-bots.ts,.botlist-version.json'
         - files: 'docs/agents/membership.md'
