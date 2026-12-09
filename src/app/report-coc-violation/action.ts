@@ -21,7 +21,7 @@ export async function submitCocReport(
 ): Promise<FormState> {
 	// A stale token is a person who wrote this slowly, and a CoC report is the
 	// last thing to lose that way.
-	const parsed = intake(formData, { schema: cocSchema, thanks: THANKS });
+	const parsed = await intake(formData, { schema: cocSchema, thanks: THANKS });
 	if (!parsed.ok) return parsed.state;
 
 	// The upload is validated before the row is written, so a rejected file is a

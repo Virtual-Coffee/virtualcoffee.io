@@ -7,43 +7,41 @@ import { sanitizeCmsData, sanitizeHtml } from './sanitizeCmsData';
  * from GitHub. A loosening here reaches all of them.
  */
 describe('sanitizeHtml', () => {
-	test('drops scripts and inline event handlers', async () => {
+	test('drops scripts and inline event handlers', () => {
 		expect(
-			await sanitizeHtml(
-				'<p onclick="steal()">Hi</p><script>alert(1)</script>',
-			),
+			sanitizeHtml('<p onclick="steal()">Hi</p><script>alert(1)</script>'),
 		).toBe('<p>Hi</p>');
 	});
 
-	test('keeps the tags prose is written in', async () => {
+	test('keeps the tags prose is written in', () => {
 		const html =
 			'<h2>Heading</h2><p>Some <strong>bold</strong> and <em>italic</em> text.</p><ul><li>one</li></ul><pre><code>x</code></pre>';
-		expect(await sanitizeHtml(html)).toBe(html);
+		expect(sanitizeHtml(html)).toBe(html);
 	});
 
-	test('keeps only href, name and target on links', async () => {
+	test('keeps only href, name and target on links', () => {
 		expect(
-			await sanitizeHtml(
+			sanitizeHtml(
 				'<a href="https://example.com" target="_blank" rel="noopener" class="x">link</a>',
 			),
 		).toBe('<a href="https://example.com" target="_blank">link</a>');
 	});
 
-	test('drops javascript: hrefs but keeps mailto: and protocol-relative ones', async () => {
-		expect(await sanitizeHtml('<a href="javascript:alert(1)">x</a>')).toBe(
+	test('drops javascript: hrefs but keeps mailto: and protocol-relative ones', () => {
+		expect(sanitizeHtml('<a href="javascript:alert(1)">x</a>')).toBe(
 			'<a>x</a>',
 		);
-		expect(await sanitizeHtml('<a href="mailto:hi@example.com">x</a>')).toBe(
+		expect(sanitizeHtml('<a href="mailto:hi@example.com">x</a>')).toBe(
 			'<a href="mailto:hi@example.com">x</a>',
 		);
-		expect(await sanitizeHtml('<a href="//example.com/p">x</a>')).toBe(
+		expect(sanitizeHtml('<a href="//example.com/p">x</a>')).toBe(
 			'<a href="//example.com/p">x</a>',
 		);
 	});
 
-	test('drops iframes and form controls', async () => {
+	test('drops iframes and form controls', () => {
 		expect(
-			await sanitizeHtml(
+			sanitizeHtml(
 				'<p>a</p><iframe src="https://example.com"></iframe><input value="b"><button>c</button>',
 			),
 		).toBe('<p>a</p>c');

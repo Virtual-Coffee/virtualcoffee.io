@@ -24,6 +24,8 @@ export function SpamGuardFields({ token }: { token: string }) {
 				name={HONEYPOT_FIELD}
 				tabIndex={-1}
 				autoComplete="off"
+				data-1p-ignore
+				data-lpignore="true"
 				defaultValue=""
 			/>
 			<input type="hidden" name={TIMESTAMP_FIELD} value={token} />

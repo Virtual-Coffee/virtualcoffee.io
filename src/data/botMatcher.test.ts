@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { allowedUas, blockedUas, robotsOnlyUas } from './bots';
-import { createBotMatcher, createBotPolicy } from './botMatcher';
+import { createBotMatcher, createBotPolicy, isMalformedUa } from './botMatcher';
 
 /**
  * Guards the edge function's matching rules.
@@ -186,6 +186,23 @@ describe('createBotPolicy with the shipped lists', () => {
 
 	test.each(tokenCases)('%s blocks as %s: %s', (ua, expected) => {
 		expect(policy(ua)).toEqual({ verdict: 'block', token: expected });
+	});
+});
+
+describe('isMalformedUa', () => {
+	// The /join bot's header, quotes included.
+	test.each([
+		'"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"',
+		'"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"',
+	])('flags %s', (ua) => {
+		expect(isMalformedUa(ua)).toBe(true);
+	});
+
+	test.each([
+		'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36',
+		'',
+	])('passes %j', (ua) => {
+		expect(isMalformedUa(ua)).toBe(false);
 	});
 });
 

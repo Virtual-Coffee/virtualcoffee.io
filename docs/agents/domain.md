@@ -8,4 +8,4 @@ If your output contradicts an ADR, say so rather than silently overriding it:
 
 > _Contradicts ADR-0007 (real-data previews), but worth reopening because…_
 
-A new ADR also gets a one-line entry in `.greptile/files.json` so the code reviewer reads it.
+A new ADR also gets a `knowledge_base.code_guidelines.filePatterns` entry in `.coderabbit.yaml` (`files` the ADR, `applyTo` the code it governs) so the code reviewer reads it.

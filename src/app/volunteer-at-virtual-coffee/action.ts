@@ -13,7 +13,10 @@ export async function submitVolunteerSignup(
 	_state: FormState,
 	formData: FormData,
 ): Promise<FormState> {
-	const parsed = intake(formData, { schema: volunteersSchema, thanks: THANKS });
+	const parsed = await intake(formData, {
+		schema: volunteersSchema,
+		thanks: THANKS,
+	});
 	if (!parsed.ok) return parsed.state;
 
 	const saved = await submit('volunteers', parsed.data);

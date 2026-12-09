@@ -41,6 +41,18 @@ export function createBotMatcher(tokens: string[]) {
 	};
 }
 
+/**
+ * A User-Agent that opens with a literal double quote. No browser sends one;
+ * the /join bot does, wrapping an otherwise ordinary Chrome string
+ * (docs/adr/0017). Kept out of the generated bot list: it is a malformed
+ * header, not a crawler name.
+ */
+export const MALFORMED_UA_TOKEN = 'malformed-ua';
+
+export function isMalformedUa(userAgent: string): boolean {
+	return userAgent.startsWith('"');
+}
+
 export type BotVerdict =
 	{ verdict: 'allow' } | { verdict: 'block'; token: string };
 

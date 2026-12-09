@@ -129,4 +129,4 @@ Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. When a skill asks
 
 ### Code review
 
-Greptile reviews every PR except those from the bots in `excludeAuthors`; label one `skip-review` to opt out. Its config is `.greptile/`, and how Renovate PRs and the dashboard are handled is in `.greptile/README.md`. A new ADR gets a `files.json` entry — `docs/agents/domain.md`.
+CodeRabbit reviews every PR except those from the bots in `ignore_usernames`; label one `skip-review` to opt out. Its config is `.coderabbit.yaml`, whose header says how Renovate PRs and the dashboard are handled. A new ADR gets a `knowledge_base.code_guidelines` entry — `docs/agents/domain.md`.
