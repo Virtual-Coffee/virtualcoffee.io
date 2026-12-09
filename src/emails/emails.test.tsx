@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { renderEmail, type EmailTemplate } from '@/lib/email/render';
 import coffeeInviteDefault, { coffeeInvite } from './coffeeInvite';
+import partnerWelcomeDefault, { partnerWelcome } from './partnerWelcome';
 import slackInviteDefault, { slackInvite } from './slackInvite';
 import volunteerAccrualDefault, { volunteerAccrual } from './volunteerAccrual';
 import volunteerGrantDefault, { volunteerGrant } from './volunteerGrant';
@@ -42,6 +43,13 @@ const templates = [
 	[
 		'welcome',
 		welcome,
+		{ name: 'Ada Lovelace', inviteUrl: URL },
+		'Hi Ada,\n',
+		URL,
+	],
+	[
+		'partnerWelcome',
+		partnerWelcome,
 		{ name: 'Ada Lovelace', inviteUrl: URL },
 		'Hi Ada,\n',
 		URL,
@@ -120,6 +128,7 @@ describe.each(templates)('%s', (_name, template, props, greeting, link) => {
 describe('the preview server', () => {
 	test.each([
 		['coffeeInvite', coffeeInviteDefault, coffeeInvite.Email],
+		['partnerWelcome', partnerWelcomeDefault, partnerWelcome.Email],
 		['slackInvite', slackInviteDefault, slackInvite.Email],
 		['volunteerAccrual', volunteerAccrualDefault, volunteerAccrual.Email],
 		['volunteerGrant', volunteerGrantDefault, volunteerGrant.Email],
@@ -191,6 +200,35 @@ describe('welcome', () => {
 						.includes(
 							'https://virtualcoffee.io/resources/virtual-coffee-handbook',
 						),
+				}),
+			),
+		);
+	});
+});
+
+describe('partnerWelcome', () => {
+	test('names OSWeave and carries the handbook, the Slack skip line and both meeting times without links', async () => {
+		await expect(
+			renderEmail(partnerWelcome, {
+				name: 'Ada',
+				inviteUrl: URL,
+			}),
+		).resolves.toEqual(
+			expect.schemaMatching(
+				z.object({
+					html: z
+						.string()
+						.includes(
+							'href="https://virtualcoffee.io/resources/virtual-coffee-handbook"',
+						)
+						.refine((html) => !html.includes('/join-coffee')),
+					text: z
+						.string()
+						.includes('joined through OSWeave')
+						.includes('Tuesdays at 9:00 AM Eastern')
+						.includes('Thursdays at 12:00 PM Eastern (Noon)')
+						.includes('#vc-events')
+						.includes('Already in Virtual Coffee’s Slack? Skip the button.'),
 				}),
 			),
 		);

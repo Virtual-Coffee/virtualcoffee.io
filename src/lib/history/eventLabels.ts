@@ -1,5 +1,6 @@
 import type {
 	ApplicationEventType,
+	PartnerEventType,
 	SubmissionEventType,
 	VolunteerEventType,
 } from '@/db';
@@ -18,7 +19,10 @@ import type {
  * a label is a type error.
  */
 export const EVENT_LABELS: Record<
-	ApplicationEventType | SubmissionEventType | VolunteerEventType,
+	| ApplicationEventType
+	| SubmissionEventType
+	| VolunteerEventType
+	| PartnerEventType,
 	{ sentence: string; badge: string }
 > = {
 	submitted: { sentence: 'Application submitted', badge: 'Submitted' },
@@ -51,6 +55,18 @@ export const EVENT_LABELS: Record<
 		sentence: 'Invite not marked completed',
 		badge: 'Invite not completed',
 	},
+	partner_joined: {
+		sentence: 'Joined through a Partner Link',
+		badge: 'Joined via Partner',
+	},
+	partner_promoted: {
+		sentence: 'Promoted to Member through a Partner Link',
+		badge: 'Promoted via Partner',
+	},
+	created: { sentence: 'Partner created', badge: 'Partner Created' },
+	link_rotated: { sentence: 'Rotated the link', badge: 'Link Rotated' },
+	link_disabled: { sentence: 'Disabled the link', badge: 'Link Disabled' },
+	link_enabled: { sentence: 'Re-enabled the link', badge: 'Link Re-enabled' },
 	flagged_as_spam: {
 		sentence: 'Flagged as suspected spam',
 		badge: 'Suspected spam',

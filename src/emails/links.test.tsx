@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { siteUrl } from '@/util/url.server';
 import coffeeInvite from './coffeeInvite';
+import partnerWelcome from './partnerWelcome';
 import slackInvite from './slackInvite';
 import volunteerAccrual from './volunteerAccrual';
 import volunteerGrant from './volunteerGrant';
@@ -28,6 +29,7 @@ afterAll(() => vi.unstubAllEnvs());
 
 const emails = {
 	coffeeInvite,
+	partnerWelcome,
 	slackInvite,
 	volunteerAccrual,
 	volunteerGrant,

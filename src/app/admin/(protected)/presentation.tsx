@@ -2,17 +2,11 @@ import Link from 'next/link';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 
+import type { ActionFailure } from '@/components/ActionDialog';
 import type { ApplicationSource, ApplicationStatus } from '@/db';
+import { STATUS_LABELS } from '@/lib/waitlist/applicationStatuses';
 
-export const STATUS_LABELS: Record<ApplicationStatus, string> = {
-	waitlisted: 'Waitlisted',
-	coffee_invited: 'Coffee invited',
-	member: 'Member',
-	declined: 'Declined',
-	withdrawn: 'Withdrawn',
-	lapsed: 'Lapsed',
-	suspected_spam: 'Suspected spam',
-};
+export { STATUS_LABELS };
 
 // `lapsed` is deliberately muted rather than red: nobody decided anything, and
 // colouring it like a rejection would misrepresent ~1,378 people.
@@ -36,11 +30,26 @@ export function StatusBadge({ status }: { status: ApplicationStatus }) {
 	);
 }
 
-export function SourceBadge({ source }: { source: ApplicationSource }) {
-	return source === 'volunteer_invite' ? (
-		<span className="badge text-bg-primary">Volunteer invite</span>
-	) : (
-		<span className="badge text-bg-light border">Waitlist signup</span>
+const SOURCE_LABELS: Record<
+	ApplicationSource,
+	{ label: string; badge: string }
+> = {
+	waitlist_signup: { label: 'Waitlist signup', badge: 'text-bg-light border' },
+	volunteer_invite: { label: 'Volunteer invite', badge: 'text-bg-primary' },
+	partner_invite: { label: 'Partner', badge: 'text-bg-info' },
+};
+
+export function SourceBadge({
+	source,
+	partnerName,
+}: {
+	source: ApplicationSource;
+	partnerName?: string | null;
+}) {
+	return (
+		<span className={`badge ${SOURCE_LABELS[source].badge}`}>
+			{sourceLabel(source, partnerName)}
+		</span>
 	);
 }
 
@@ -51,8 +60,14 @@ export function statusLabel(status: ApplicationStatus) {
 /**
  * The same words `SourceBadge` uses, without the badge, for details lists.
  */
-export function sourceLabel(source: ApplicationSource) {
-	return source === 'volunteer_invite' ? 'Volunteer invite' : 'Waitlist signup';
+export function sourceLabel(
+	source: ApplicationSource,
+	partnerName?: string | null,
+) {
+	if (source === 'partner_invite' && partnerName) {
+		return `Partner: ${partnerName}`;
+	}
+	return SOURCE_LABELS[source].label;
 }
 
 /**
@@ -146,6 +161,32 @@ export function ReadOnlyNotice() {
 			You have read-only access to this section.
 		</p>
 	);
+}
+
+/**
+ * Whether anything was emailed is the thing the maintainer needs in order to
+ * decide about retrying, so it is stated outright rather than left to be
+ * inferred.
+ */
+export function EmailRetryAdvice({
+	result,
+	email,
+	notSent,
+}: {
+	result: ActionFailure;
+	email: string;
+	/** What to say when the email definitely did not go out. */
+	notSent: string;
+}) {
+	return 'emailSent' in result ? (
+		<p className="mb-0 small">
+			{result.emailSent === false
+				? notSent
+				: result.emailSent === 'unknown'
+					? `We can’t confirm whether the email went out. Check with ${email} before retrying, or you may email them twice.`
+					: 'An email was already sent — read the message above before retrying.'}
+		</p>
+	) : null;
 }
 
 /**

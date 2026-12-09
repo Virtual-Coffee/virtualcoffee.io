@@ -8,6 +8,7 @@ import {
 import {
 	ADMIN,
 	COC_REVIEWER,
+	PARTNER_MANAGER,
 	PENDING_GRANT_SLACK_ID,
 	STRANDED,
 	VOLUNTEER,
@@ -58,6 +59,16 @@ export async function seedUsers() {
 		roleGrantedAt: daysAgo(12),
 	});
 	await insertUser({
+		id: PARTNER_MANAGER.id,
+		name: PARTNER_MANAGER.name,
+		email: PARTNER_MANAGER.email,
+		emailVerified: true,
+		role: serialiseRoles(['partner_manager']),
+		slackUserId: PARTNER_MANAGER.slackUserId,
+		roleGrantedBy: ADMIN.name,
+		roleGrantedAt: daysAgo(10),
+	});
+	await insertUser({
 		id: STRANDED.id,
 		name: STRANDED.name,
 		email: STRANDED.email,
@@ -100,6 +111,7 @@ export async function seedUsers() {
 		['admin', ADMIN],
 		['volunteer', VOLUNTEER],
 		['coc_reviewer', COC_REVIEWER],
+		['partner_manager', PARTNER_MANAGER],
 	] as const) {
 		await insertDevtoolsUser({
 			id: `seed-devtools-${templateKey}`,
