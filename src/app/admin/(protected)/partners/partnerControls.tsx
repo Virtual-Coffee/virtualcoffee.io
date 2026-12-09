@@ -299,6 +299,7 @@ export function ResendWelcomeButton({
 			title={`Resend the welcome to ${email}?`}
 			confirmLabel="Resend"
 			pendingLabel="Sending…"
+			refresh="always"
 			action={() => resendWelcome(partnerId, applicationId)}
 		>
 			<p className="mb-0">
