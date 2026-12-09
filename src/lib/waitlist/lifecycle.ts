@@ -26,7 +26,12 @@ import {
 } from '@/lib/history/eventLog';
 import { reportHandled } from '@/lib/monitoring/reportHandled';
 import type { Outbound } from '@/lib/outbound';
-import { getPartner, PARTNER_WELCOME, redeem } from '@/lib/partners/partners';
+import {
+	getPartner,
+	PARTNER_WELCOME,
+	partnerBalance,
+	redeem,
+} from '@/lib/partners/partners';
 import {
 	claimInvite,
 	completeInvite,
@@ -779,13 +784,15 @@ async function lockActivePartner(
 async function closeOlderDuplicates(
 	tx: Transaction,
 	existing: MembershipApplication[],
-	keepId: string | undefined,
+	keep: MembershipApplication | undefined,
 	held: Partner,
 	now: Date,
 ): Promise<void> {
+	// `existing` is newest first; the kept row's own Invite is completed by `promoteExisting`.
+	let completesInvite = !keep?.inviteId;
 	for (const stale of existing) {
 		if (
-			stale.id === keepId ||
+			stale.id === keep?.id ||
 			!PROMOTABLE_STATUSES.includes(stale.status) ||
 			stale.status === 'declined'
 		) {
@@ -795,6 +802,10 @@ async function closeOlderDuplicates(
 			.update(membershipApplication)
 			.set({ status: 'withdrawn', closedAt: now })
 			.where(eq(membershipApplication.id, stale.id));
+		if (completesInvite && stale.inviteId) {
+			await completeInvite(stale.inviteId, tx);
+			completesInvite = false;
+		}
 		await recordEvent(
 			applicationSubject(stale.id),
 			{
@@ -912,6 +923,9 @@ export async function joinThroughPartner(
 		written = await db().transaction(async (tx) => {
 			const held = await lockActivePartner(tx, code);
 			if (!held) return { kind: 'inactive' } as const;
+			if ((await partnerBalance(held.id, tx)) < 1) {
+				return { kind: 'inactive' } as const;
+			}
 			await lockEmail(tx, input.email);
 
 			const existing = await tx
@@ -932,7 +946,7 @@ export async function joinThroughPartner(
 				PROMOTABLE_STATUSES.includes(row.status),
 			);
 
-			await closeOlderDuplicates(tx, existing, promoting?.id, held, now);
+			await closeOlderDuplicates(tx, existing, promoting, held, now);
 			const applicationId = promoting
 				? await promoteExisting(tx, promoting, held, input, now)
 				: await insertPartnerMember(tx, held, input, now);

@@ -1139,6 +1139,46 @@ describe('joinThroughPartner', () => {
 		});
 	});
 
+	test('an exhausted link is inactive even for an email that is already a member', async () => {
+		const stsd = await insertPartner({ grant: 0 });
+		await insertApplication({ email: ada.email, status: 'member' });
+
+		await expect(joinThroughPartner(ada, stsd.code)).resolves.toEqual({
+			kind: 'inactive',
+		});
+	});
+
+	test('withdrawing an older application completes its accepted Invite when the new row has none', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 1 });
+		const grace = await insertUser({
+			role: 'volunteer',
+			slackUserId: 'U_GRACE',
+		});
+		const { id: inviteId } = await insertInvite({
+			inviterSlackUserId: 'U_GRACE',
+			inviterUserId: grace.id,
+			status: 'accepted',
+		});
+		await insertApplication({
+			email: ada.email,
+			status: 'waitlisted',
+			inviteId,
+			submittedAt: new Date('2026-01-01'),
+		});
+		await insertApplication({
+			email: ada.email,
+			status: 'waitlisted',
+			submittedAt: new Date('2026-02-01'),
+		});
+
+		await joinThroughPartner(ada, stsd.code);
+
+		await expect(inviteRow(inviteId)).resolves.toMatchObject({
+			status: 'completed',
+		});
+	});
+
 	test('older open applications for the email are closed, not left in the queue', async () => {
 		sendEmail.mockResolvedValue(SENT);
 		const stsd = await insertPartner({ grant: 1 });
