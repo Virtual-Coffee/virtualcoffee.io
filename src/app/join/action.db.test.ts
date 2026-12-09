@@ -67,7 +67,7 @@ describe('submitMembershipApplication through a Partner Link', () => {
 		});
 		expect(sendEmail).toHaveBeenCalledWith(
 			partnerWelcome,
-			expect.objectContaining({ partnerName: 'STSD' }),
+			expect.objectContaining({ name: 'Ada Lovelace' }),
 			{ to: 'ada@example.test' },
 		);
 		expect(posted().text).toBe('Partner Member Joined — STSD');

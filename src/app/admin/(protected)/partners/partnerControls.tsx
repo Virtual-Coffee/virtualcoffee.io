@@ -99,7 +99,7 @@ export function CreatePartnerForm() {
 							onChange={(event) => setName(event.target.value)}
 						/>
 						<div id="partner-name-hint" className="form-text">
-							Shown to applicants on the join page and in their welcome email.
+							Shown to applicants on the join page.
 						</div>
 					</div>
 					<div className="mb-3">

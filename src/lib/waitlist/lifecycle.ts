@@ -27,7 +27,6 @@ import {
 import { reportHandled } from '@/lib/monitoring/reportHandled';
 import type { Outbound } from '@/lib/outbound';
 import {
-	getPartner,
 	PARTNER_WELCOME,
 	partnerBalance,
 	redeem,
@@ -388,8 +387,6 @@ export async function resendPartnerWelcome(
 	if (application.status !== 'member' || !application.partnerId) {
 		return { kind: 'wrong-status', status: application.status };
 	}
-	const held = await getPartner(application.partnerId);
-	if (!held) return { kind: 'wrong-status', status: application.status };
 
 	return reissueSlackInvite(
 		{ application, subject: applicationSubject(applicationId) },
@@ -402,7 +399,6 @@ export async function resendPartnerWelcome(
 		partnerWelcome,
 		(inviteUrl) => ({
 			name: application.name,
-			partnerName: held.name,
 			inviteUrl,
 		}),
 	);
@@ -970,7 +966,6 @@ export async function joinThroughPartner(
 		partnerWelcome,
 		{
 			name: input.name,
-			partnerName: joinedPartner.name,
 			inviteUrl: `${siteUrl()}/join-slack?code=${token}`,
 		},
 		{ to: input.email },

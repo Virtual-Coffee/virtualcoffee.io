@@ -50,7 +50,7 @@ const templates = [
 	[
 		'partnerWelcome',
 		partnerWelcome,
-		{ name: 'Ada Lovelace', partnerName: 'STSD', inviteUrl: URL },
+		{ name: 'Ada Lovelace', inviteUrl: URL },
 		'Hi Ada,\n',
 		URL,
 	],
@@ -207,11 +207,10 @@ describe('welcome', () => {
 });
 
 describe('partnerWelcome', () => {
-	test('names the partner and carries the handbook, the Slack skip line and both meetings', async () => {
+	test('names OSWeave and carries the handbook, the Slack skip line and both meetings', async () => {
 		await expect(
 			renderEmail(partnerWelcome, {
 				name: 'Ada',
-				partnerName: 'STSD',
 				inviteUrl: URL,
 			}),
 		).resolves.toEqual(
@@ -228,7 +227,7 @@ describe('partnerWelcome', () => {
 						),
 					text: z
 						.string()
-						.includes('joined through STSD')
+						.includes('joined through OSWeave')
 						.includes('Already in Virtual Coffee’s Slack? Skip the button.'),
 				}),
 			),

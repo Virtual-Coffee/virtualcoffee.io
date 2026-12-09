@@ -997,7 +997,6 @@ describe('joinThroughPartner', () => {
 		expect(template).toBe(partnerWelcome);
 		expect(props).toEqual({
 			name: 'Ada Lovelace',
-			partnerName: 'STSD',
 			inviteUrl: expect.stringContaining(
 				'https://virtualcoffee.io/join-slack?code=',
 			),
@@ -1534,7 +1533,6 @@ describe('resendPartnerWelcome', () => {
 		});
 		const [template, props] = sendEmail.mock.calls[0];
 		expect(template).toBe(partnerWelcome);
-		expect(props).toMatchObject({ partnerName: 'STSD' });
 		await expect(
 			slackInviteForToken(codeIn(props.inviteUrl)),
 		).resolves.toMatchObject({ ok: true });

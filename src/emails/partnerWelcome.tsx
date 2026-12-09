@@ -5,25 +5,20 @@ import { styles } from '@/lib/email/styles';
 import { defineEmail } from '@/lib/email/template';
 import { CoffeeMeetingButtons, HandbookButton, SlackJoin } from './parts';
 
-export type PartnerWelcomeProps = {
-	name: string;
-	partnerName: string;
-	inviteUrl: string;
-};
+export type PartnerWelcomeProps = { name: string; inviteUrl: string };
 
 export function subject(): string {
 	return 'Welcome to Virtual Coffee';
 }
 
-export function Content({ name, partnerName, inviteUrl }: PartnerWelcomeProps) {
+export function Content({ name, inviteUrl }: PartnerWelcomeProps) {
 	return (
 		<>
 			<Text style={styles.text}>Hi {firstName(name)},</Text>
 			<Text style={styles.text}>
-				Welcome to Virtual Coffee! You joined through {partnerName}, so
-				you&rsquo;re a member already &mdash; there&rsquo;s no waitlist and no
-				first Coffee to attend before you get in. The handbook is the best place
-				to start:
+				Welcome to Virtual Coffee! You joined through OSWeave, so you&rsquo;re a
+				member already &mdash; there&rsquo;s no waitlist and no first Coffee to
+				attend before you get in. The handbook is the best place to start:
 			</Text>
 			<HandbookButton />
 			<Text style={styles.text}>
@@ -58,7 +53,6 @@ export const partnerWelcome = defineEmail<PartnerWelcomeProps>({
 	Content,
 	previewProps: {
 		name: 'Ada Lovelace',
-		partnerName: 'STSD',
 		inviteUrl: 'https://virtualcoffee.io/join-slack?code=example',
 	},
 });
