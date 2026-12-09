@@ -129,4 +129,4 @@ Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. When a skill asks
 
 ### Code review
 
-CodeRabbit reviews every PR except those from the bots in `ignore_usernames`; label one `skip-review` to opt out. Its config is `.coderabbit.yaml`, whose header says how Renovate PRs and the dashboard are handled. A new ADR gets a `knowledge_base.code_guidelines` entry — `docs/agents/domain.md`.
+CodeRabbit reviews every PR except those from the bots ignored in its dashboard; label one `skip-review` to opt out. Its config is `.coderabbit.yaml`, whose header says how Renovate PRs and the dashboard are handled; review guidance and custom checks are in `.coderabbit/`. A new ADR gets a `reviews.behavior.code_guidelines` entry — `docs/agents/domain.md`.
