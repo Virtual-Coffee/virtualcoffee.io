@@ -15,7 +15,7 @@
 	],
 	"packageRules": [
 		{
-			"description": "Non-major PRs carry the line Greptile's ignoreKeywords matches (.greptile/config.json), so Greptile reviews only major bumps",
+			"description": "Non-major PRs carry the skip-review label that .coderabbit.yaml's auto_review.labels excludes, so CodeRabbit reviews only major bumps",
 			"matchUpdateTypes": [
 				"minor",
 				"patch",
@@ -27,7 +27,7 @@
 				"bump",
 				"replacement"
 			],
-			"prBodyNotes": ["Non-major update: !Greptile review skipped!"]
+			"addLabels": ["skip-review"]
 		}
 	]
 }

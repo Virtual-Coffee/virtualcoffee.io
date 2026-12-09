@@ -1,7 +1,11 @@
 import type { EdgeFunction } from '@netlify/edge-functions';
 import { allowedUas, blockedUas } from '../../src/data/bots.ts';
 import { classify } from '../../src/lib/deployContext.ts';
-import { createBotPolicy } from '../../src/data/botMatcher.ts';
+import {
+	createBotPolicy,
+	isMalformedUa,
+	MALFORMED_UA_TOKEN,
+} from '../../src/data/botMatcher.ts';
 import { isNeverServedPath } from '../../src/data/neverServedPaths.ts';
 
 // Read the deploy context from the context object, not
@@ -32,9 +36,14 @@ const blockBots: EdgeFunction = (request, context) => {
 
 	const ua = request.headers.get('user-agent') ?? '';
 
-	const decision = policy(ua);
-	if (decision.verdict === 'allow') return;
-	const { token } = decision;
+	let token: string;
+	if (isMalformedUa(ua)) {
+		token = MALFORMED_UA_TOKEN;
+	} else {
+		const decision = policy(ua);
+		if (decision.verdict === 'allow') return;
+		token = decision.token;
+	}
 
 	// Matching runs before the deploy gate so that local dev still reports what
 	// production would refuse, just under a different tag.

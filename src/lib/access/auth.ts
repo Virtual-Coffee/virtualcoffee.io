@@ -49,11 +49,12 @@ function createAuth() {
 						clientId: slackClientId as string,
 						clientSecret: slackClientSecret as string,
 						/**
-						 * Better Auth 1.7.3's Slack provider has no `team` option (the
-						 * documented one belongs to a later release), so the workspace
-						 * check happens here. Without it any Slack account anywhere
-						 * could create a user — they would land on the "not an admin"
-						 * screen, but there is no reason to let them in at all.
+						 * Better Auth's Slack provider has no `team` option (none up to
+						 * 1.7.29), so `SignInButton` pre-fills the workspace with
+						 * `additionalParams` and this check enforces it. Without it any
+						 * Slack account anywhere could create a user — they would land
+						 * on the "not an admin" screen, but there is no reason to let
+						 * them in at all.
 						 */
 						mapProfileToUser: (profile) => {
 							const team = profile[SLACK_TEAM_ID_CLAIM];
