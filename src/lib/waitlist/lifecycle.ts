@@ -784,15 +784,13 @@ async function lockActivePartner(
 async function closeOlderDuplicates(
 	tx: Transaction,
 	existing: MembershipApplication[],
-	keep: MembershipApplication | undefined,
+	keepId: string | undefined,
 	held: Partner,
 	now: Date,
 ): Promise<void> {
-	// `existing` is newest first; the kept row's own Invite is completed by `promoteExisting`.
-	let completesInvite = !keep?.inviteId;
 	for (const stale of existing) {
 		if (
-			stale.id === keep?.id ||
+			stale.id === keepId ||
 			!PROMOTABLE_STATUSES.includes(stale.status) ||
 			stale.status === 'declined'
 		) {
@@ -802,10 +800,8 @@ async function closeOlderDuplicates(
 			.update(membershipApplication)
 			.set({ status: 'withdrawn', closedAt: now })
 			.where(eq(membershipApplication.id, stale.id));
-		if (completesInvite && stale.inviteId) {
-			await completeInvite(stale.inviteId, tx);
-			completesInvite = false;
-		}
+		// The invitee became a Member, so each Invite behind a closed duplicate is complete.
+		if (stale.inviteId) await completeInvite(stale.inviteId, tx);
 		await recordEvent(
 			applicationSubject(stale.id),
 			{
@@ -946,7 +942,7 @@ export async function joinThroughPartner(
 				PROMOTABLE_STATUSES.includes(row.status),
 			);
 
-			await closeOlderDuplicates(tx, existing, promoting, held, now);
+			await closeOlderDuplicates(tx, existing, promoting?.id, held, now);
 			const applicationId = promoting
 				? await promoteExisting(tx, promoting, held, input, now)
 				: await insertPartnerMember(tx, held, input, now);

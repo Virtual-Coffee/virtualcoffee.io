@@ -1179,6 +1179,43 @@ describe('joinThroughPartner', () => {
 		});
 	});
 
+	test('the kept row and each withdrawn duplicate complete their own Invites', async () => {
+		sendEmail.mockResolvedValue(SENT);
+		const stsd = await insertPartner({ grant: 1 });
+		const grace = await insertUser({
+			role: 'volunteer',
+			slackUserId: 'U_GRACE',
+		});
+		const accepted = () =>
+			insertInvite({
+				inviterSlackUserId: 'U_GRACE',
+				inviterUserId: grace.id,
+				status: 'accepted',
+			});
+		const older = await accepted();
+		const newer = await accepted();
+		await insertApplication({
+			email: ada.email,
+			status: 'waitlisted',
+			inviteId: older.id,
+			submittedAt: new Date('2026-01-01'),
+		});
+		await insertApplication({
+			email: ada.email,
+			status: 'waitlisted',
+			inviteId: newer.id,
+			submittedAt: new Date('2026-02-01'),
+		});
+
+		await joinThroughPartner(ada, stsd.code);
+
+		for (const { id } of [older, newer]) {
+			await expect(inviteRow(id)).resolves.toMatchObject({
+				status: 'completed',
+			});
+		}
+	});
+
 	test('older open applications for the email are closed, not left in the queue', async () => {
 		sendEmail.mockResolvedValue(SENT);
 		const stsd = await insertPartner({ grant: 1 });
