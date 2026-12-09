@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 
+import type { ActionFailure } from '@/components/ActionDialog';
 import type { ApplicationSource, ApplicationStatus } from '@/db';
 import { STATUS_LABELS } from '@/lib/waitlist/applicationStatuses';
 
@@ -160,6 +161,32 @@ export function ReadOnlyNotice() {
 			You have read-only access to this section.
 		</p>
 	);
+}
+
+/**
+ * Whether anything was emailed is the thing the maintainer needs in order to
+ * decide about retrying, so it is stated outright rather than left to be
+ * inferred.
+ */
+export function EmailRetryAdvice({
+	result,
+	email,
+	notSent,
+}: {
+	result: ActionFailure;
+	email: string;
+	/** What to say when the email definitely did not go out. */
+	notSent: string;
+}) {
+	return 'emailSent' in result ? (
+		<p className="mb-0 small">
+			{result.emailSent === false
+				? notSent
+				: result.emailSent === 'unknown'
+					? `We can’t confirm whether the email went out. Check with ${email} before retrying, or you may email them twice.`
+					: 'An email was already sent — read the message above before retrying.'}
+		</p>
+	) : null;
 }
 
 /**

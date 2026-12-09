@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 
 import { ActionDialog } from '@/components/ActionDialog';
 import { useAction } from '@/util/forms/useAction';
+import { EmailRetryAdvice } from '../presentation';
 import {
 	adjustPartnerQuota,
 	createPartner,
@@ -301,6 +302,13 @@ export function ResendWelcomeButton({
 			pendingLabel="Sending…"
 			refresh="always"
 			action={() => resendWelcome(partnerId, applicationId)}
+			errorDetail={(result) => (
+				<EmailRetryAdvice
+					result={result}
+					email={email}
+					notSent="Nothing was emailed."
+				/>
+			)}
 		>
 			<p className="mb-0">
 				This sends a new Slack invite and stops the previous link working.
