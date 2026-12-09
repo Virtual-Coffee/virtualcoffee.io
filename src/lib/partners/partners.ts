@@ -30,6 +30,10 @@ import {
 
 type Executor = Database | Transaction;
 
+/** The ledger's `delta` is a PostgreSQL integer. */
+const fitsInteger = (n: number) =>
+	Number.isInteger(n) && n >= -2147483648 && n <= 2147483647;
+
 /** 22 URL-safe characters (128 bits), readable so the link can be copied again. */
 const newCode = () => randomBytes(16).toString('base64url');
 
@@ -45,13 +49,13 @@ export function partnerSubject(id: string): PartnerSubject {
 /** A blank reason is no reason. */
 const cleanReason = (reason?: string | null) => reason?.trim() || null;
 
-/** How many Partner Links are switched on. */
-export async function activePartnerCount(): Promise<number> {
+/** How many Partner Links are enabled (not disabled), whatever their quota. */
+export async function enabledPartnerCount(): Promise<number> {
 	return countRows(partner, isNull(partner.disabledAt));
 }
 
-/** Remaining quota summed across every Partner whose link is switched on. */
-export async function activePartnerRemaining(): Promise<number> {
+/** Remaining quota summed across every Partner whose link is enabled. */
+export async function enabledPartnerRemaining(): Promise<number> {
 	const [row] = await db()
 		.select({ total: quotaSum() })
 		.from(partnerQuotaLedger)
@@ -84,11 +88,7 @@ export async function createPartner(input: {
 	actorUserId: string | null;
 }): Promise<CreatedPartner> {
 	const name = input.name.trim();
-	if (
-		!name ||
-		!Number.isInteger(input.initialGrant) ||
-		input.initialGrant < 1
-	) {
+	if (!name || !fitsInteger(input.initialGrant) || input.initialGrant < 1) {
 		return { ok: false, reason: 'invalid_input' };
 	}
 
@@ -207,7 +207,7 @@ export async function adjustQuota(
 	reason: string,
 	actorUserId: string | null,
 ): Promise<Adjusted> {
-	if (!Number.isInteger(delta) || delta === 0) {
+	if (!fitsInteger(delta) || delta === 0) {
 		return { ok: false, reason: 'invalid_delta' };
 	}
 	const body = reason.trim();
@@ -270,14 +270,21 @@ export type PartnerLink = {
 export async function partnerForCode(
 	code: string,
 ): Promise<PartnerLink | null> {
-	const [row] = await db().select().from(partner).where(eq(partner.code, code));
+	// One statement, so `active` comes from a single snapshot.
+	const [row] = await db()
+		.select({
+			partner,
+			total: sql<string>`coalesce((select sum(${partnerQuotaLedger.delta}) from ${partnerQuotaLedger} where ${partnerQuotaLedger.partnerId} = ${partner.id}), 0)`,
+		})
+		.from(partner)
+		.where(eq(partner.code, code));
 	if (!row) return null;
 
-	const remaining = await partnerBalance(row.id);
+	const remaining = asCount(row.total);
 	return {
-		partner: row,
+		partner: row.partner,
 		remaining,
-		active: row.disabledAt === null && remaining > 0,
+		active: row.partner.disabledAt === null && remaining > 0,
 	};
 }
 

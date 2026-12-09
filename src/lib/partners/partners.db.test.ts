@@ -13,8 +13,8 @@ import {
 } from '@/test/db/fixtures';
 
 import {
-	activePartnerCount,
-	activePartnerRemaining,
+	enabledPartnerCount,
+	enabledPartnerRemaining,
 	adjustQuota,
 	createPartner,
 	listPartners,
@@ -85,6 +85,12 @@ describe('createPartner', () => {
 		},
 	);
 
+	test('refuses an opening grant beyond the integer ledger column', async () => {
+		await expect(
+			createPartner({ name: 'Big', initialGrant: 2 ** 31, actorUserId: null }),
+		).resolves.toEqual({ ok: false, reason: 'invalid_input' });
+	});
+
 	test('refuses a blank name', async () => {
 		await expect(
 			createPartner({
@@ -149,13 +155,16 @@ describe('balance and adjustQuota', () => {
 		});
 	});
 
-	test.each([0, 1.5, Number.NaN])('refuses a delta of %s', async (delta) => {
-		const { id } = await insertPartner({ grant: 1 });
-		await expect(adjustQuota(id, delta, 'x', null)).resolves.toEqual({
-			ok: false,
-			reason: 'invalid_delta',
-		});
-	});
+	test.each([0, 1.5, Number.NaN, 2 ** 31, -(2 ** 31) - 1])(
+		'refuses a delta of %s',
+		async (delta) => {
+			const { id } = await insertPartner({ grant: 1 });
+			await expect(adjustQuota(id, delta, 'x', null)).resolves.toEqual({
+				ok: false,
+				reason: 'invalid_delta',
+			});
+		},
+	);
 
 	test('requires a reason', async () => {
 		const { id } = await insertPartner({ grant: 1 });
@@ -234,7 +243,7 @@ describe('setDisabled and partnerForCode', () => {
 			remaining: 4,
 			active: false,
 		});
-		expect(await activePartnerCount()).toBe(0);
+		expect(await enabledPartnerCount()).toBe(0);
 
 		await expect(setDisabled(id, false, null)).resolves.toEqual({ ok: true });
 		await expect(partnerForCode(code)).resolves.toMatchObject({
@@ -242,7 +251,7 @@ describe('setDisabled and partnerForCode', () => {
 			remaining: 4,
 			active: true,
 		});
-		expect(await activePartnerCount()).toBe(1);
+		expect(await enabledPartnerCount()).toBe(1);
 	});
 
 	test('records each change with its actor, and the reason only on a disable', async () => {
@@ -276,7 +285,7 @@ describe('setDisabled and partnerForCode', () => {
 		await insertPartner({ grant: 7, disabledAt: new Date() });
 		await adjustQuota(b.id, -1, 'Spent elsewhere', null);
 
-		expect(await activePartnerRemaining()).toBe(7);
+		expect(await enabledPartnerRemaining()).toBe(7);
 	});
 
 	test('an exhausted Partner is inactive but still resolves', async () => {
