@@ -2,7 +2,7 @@ const teams = {
 	'Community Maintainer': ['BekahHW', 'tkshill', 'meg-gutshall'],
 	'Technical Maintainer': ['JoeKarow'],
 	'Org Maintainer': ['danieltott', 'BekahHW'],
-	'Maintainer Emeritus': ['saramccombs', 'juliaseid'],
+	'Maintainer Emeritus': ['kierblk', 'juliaseid'],
 	'Lunch & Learn Coordinator': ['shelleymcq'],
 
 	'Room Leader': [
@@ -14,7 +14,7 @@ const teams = {
 		'davidalpert',
 		'glenmccallumcan',
 		'jdwilkin4',
-		'mrsantons',
+		'MarieReRe',
 		'marktnoonan',
 		'nickytonline',
 		'jamesrascal',
@@ -24,7 +24,7 @@ const teams = {
 		'tomcudd',
 		'LincolnFleet',
 		'needcaffeine',
-		'saramccombs',
+		'kierblk',
 		'derekjj',
 	],
 
@@ -36,7 +36,7 @@ const teams = {
 		'aureliefomum',
 		'glenmccallumcan',
 		'jdwilkin4',
-		'mrsantons',
+		'MarieReRe',
 		'nickytonline',
 		'Rafi993',
 		'jamesrascal',
@@ -65,12 +65,12 @@ const teams = {
 		'tomcudd',
 		'LincolnFleet',
 		'rhdeck',
-		'saramccombs',
+		'kierblk',
 	],
 
 	'AV Team Lead': ['BogDAAAMN'],
 	'Coffee Table Host': [
-		'mrsantons',
+		'MarieReRe',
 		'meg-gutshall',
 		'LincolnFleet',
 		'rhdeck',
@@ -79,9 +79,9 @@ const teams = {
 		'JoeKarow',
 	],
 
-	'VC Host': ['nickytonline', 'SuzeShardlow', 'saramccombs'],
+	'VC Host': ['nickytonline', 'SuzeShardlow', 'kierblk'],
 
-	'VC MC': ['SuzeShardlow', 'saramccombs'],
+	'VC MC': ['SuzeShardlow', 'kierblk'],
 
 	'Monthly Challenge Team': ['redapy', 'lsparlin'],
 } as const;
