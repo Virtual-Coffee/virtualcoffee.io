@@ -3,6 +3,10 @@ import { z } from 'zod';
 import type { MemberObject } from '@/content/members/types';
 import { fetchMemberGithubData } from './index';
 
+vi.mock('@/content/members/brokenLinks', () => ({
+	default: { ada: { twitter: 'ADA_OLD', website: 'https://www.ada.example' } },
+}));
+
 const members = ['ada', 'ghost', 'grace'].map((github) => ({
 	github,
 })) as MemberObject[];
@@ -62,6 +66,29 @@ describe('fetchMemberGithubData', () => {
 		expect(console.warn).toHaveBeenCalledWith(
 			expect.schemaMatching(z.string().includes('ghost')),
 		);
+	});
+
+	test('drops a synced link listed as broken for that member', async () => {
+		const links = {
+			twitterUsername: 'ada_old',
+			websiteUrl: 'http://ada.example/',
+		};
+		stubGraphql({
+			data: {
+				u0: { ...user('ada'), ...links, twitterUsername: 'ada_new' },
+				u1: user('ghost'),
+				u2: { ...user('grace'), ...links },
+			},
+		});
+
+		const result = await fetchMemberGithubData(members);
+
+		// A new value on GitHub replaces the broken one, so it comes through.
+		expect(result.ada).toMatchObject({
+			twitterUsername: 'ada_new',
+			websiteUrl: undefined,
+		});
+		expect(result.grace).toMatchObject(links);
 	});
 
 	test('throws on any other GraphQL error', async () => {

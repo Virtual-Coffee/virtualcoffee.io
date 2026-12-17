@@ -1,5 +1,6 @@
 import type { MemberList } from '@/content/members/types';
 import teamsData from '@/content/members/teams';
+import brokenLinks from '@/content/members/brokenLinks';
 import { defineSource } from '@/data/source';
 import { githubGraphql, isGraphqlResponseError } from '@/lib/github/graphql';
 import { sanitizeHtml } from '@/util/sanitizeCmsData';
@@ -30,6 +31,37 @@ async function loadMockMemberData(
 ): Promise<GithubSearchUserLookup> {
 	const { default: mockMemberData } = await import('@/data/mocks/memberData');
 	return (await mockMemberData(data)) as GithubSearchUserLookup;
+}
+
+// `https://www.example.com/` and `example.com` are the same link.
+const bareLink = (link?: string) =>
+	link
+		?.toLowerCase()
+		.replace(/^(https?:\/\/)?(www\.)?/, '')
+		.replace(/\/$/, '');
+
+function dropBrokenLinks(
+	github: string,
+	user: GithubSearchUser,
+): GithubSearchUser {
+	const broken = brokenLinks[github];
+
+	if (!broken) {
+		return { ...user };
+	}
+
+	return {
+		...user,
+		twitterUsername:
+			broken.twitter &&
+			user.twitterUsername?.toLowerCase() === broken.twitter.toLowerCase()
+				? undefined
+				: user.twitterUsername,
+		websiteUrl:
+			broken.website && bareLink(user.websiteUrl) === bareLink(broken.website)
+				? undefined
+				: user.websiteUrl,
+	};
 }
 
 export async function fetchMemberGithubData(
@@ -106,7 +138,10 @@ export async function fetchMemberGithubData(
 			const user = response[`u${index}`];
 
 			if (user) {
-				githubData[user.login.toLowerCase()] = { ...user };
+				githubData[user.login.toLowerCase()] = dropBrokenLinks(
+					member.github,
+					user,
+				);
 			} else {
 				missing.push(member.github);
 			}
