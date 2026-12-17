@@ -33,7 +33,7 @@ export const anicodes404: MemberObject = {
 	accounts: [
 		{ type: 'linkedin', username: 'aisheibrahim' },
 		{ type: 'dev', username: 'aisheibrahim' },
-		{ type: 'twitter', username: 'aisheibrahim404' },
+		{ type: 'twitter', username: 'anicodes404' },
 		{ type: 'twitch', username: 'adnerdable' },
 		// { type: 'youtube', channelId: 'yourChannelId' }, OR { type: 'youtube', customUrl: 'https://www.youtube.com/c/yourCustomUrl' },
 		// { type: 'medium', username: 'yourUserName' },
