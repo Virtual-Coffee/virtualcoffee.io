@@ -34,10 +34,12 @@ export const tamsauce: MemberObject = {
 	accounts: [
 		{ type: 'linkedin', username: 'tamsauce' },
 		// { type: 'dev', username: 'yourUserName' },
+		// { type: 'twitter', username: 'yourUserName' },
 		{ type: 'twitch', username: 'tamsauce' },
 		// { type: 'youtube', channelId: 'yourChannelId' }, OR { type: 'youtube', customUrl: 'https://www.youtube.com/c/yourCustomUrl' },
 		// { type: 'medium', username: 'yourUserName' },
 		{ type: 'hashnode', username: 'tamsauce' },
+		// { type: 'website', url: 'https://virtualcoffee.io', title: 'Title of link' },
 	],
 	badges: [],
 };

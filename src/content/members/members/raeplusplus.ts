@@ -33,6 +33,8 @@ export const raeplusplus: MemberObject = {
 	accounts: [
 		{ type: 'linkedin', username: 'raeshellerose' },
 		{ type: 'dev', username: 'raeplusplus' },
+		// { type: 'twitter', username: 'yourUserName' },
+		// { type: 'twitch', username: 'yourUserName' },
 		// { type: 'youtube', channelId: 'yourChannelId' }, OR
 		{
 			type: 'youtube',

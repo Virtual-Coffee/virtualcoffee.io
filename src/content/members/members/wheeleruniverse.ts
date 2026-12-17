@@ -7,6 +7,7 @@ export const wheeleruniverse: MemberObject = {
 		{ type: 'dev', username: 'wheeleruniverse' },
 		{ type: 'linkedin', username: 'wheeleruniverse' },
 		{ type: 'twitter', username: 'wheeleruniverse' },
+		// { type: 'website', url: 'https://virtualcoffee.io', title: 'Title of link' },
 	],
 	badges: ['Hacktoberfest2023'],
 	location: {

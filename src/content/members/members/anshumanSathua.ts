@@ -33,6 +33,7 @@ export const anshumanSathua: MemberObject = {
 	accounts: [
 		{ type: 'linkedin', username: 'anshuman-sathua' },
 		// { type: 'dev', username: 'yourUserName' },
+		// { type: 'twitter', username: 'yourUserName' },
 		// { type: 'twitch', username: 'yourUserName' },
 		// { type: 'youtube', channelId: 'yourChannelId' }, OR { type: 'youtube', customUrl: 'https://www.youtube.com/c/yourCustomUrl' },
 		// { type: 'medium', username: 'yourUserName' },

@@ -31,6 +31,7 @@ export const JesseRWeigel: MemberObject = {
 	//
 	// Links - You can add one of each type, except website - you can add as many `website` accounts as you wish.
 	accounts: [
+		// { type: 'linkedin', username: 'yourlinkedinUserName' },
 		{ type: 'dev', username: 'jesserweigel' },
 		{ type: 'twitter', username: 'JesseRWeigel' },
 		{ type: 'twitch', username: 'jesserweigel' },

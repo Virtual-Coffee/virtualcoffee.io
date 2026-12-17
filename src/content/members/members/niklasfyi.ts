@@ -31,7 +31,9 @@ export const niklasfyi: MemberObject = {
 	//
 	// Links - You can add one of each type, except website - you can add as many `website` accounts as you wish.
 	accounts: [
+		// { type: 'linkedin', username: 'yourlinkedinUserName' },
 		{ type: 'dev', username: 'niklasfyi' },
+		// { type: 'twitter', username: 'yourUserName' },
 		{ type: 'twitch', username: 'niklasfyi' },
 		// { type: 'youtube', channelId: 'yourChannelId' }, OR { type: 'youtube', customUrl: 'https://www.youtube.com/c/yourCustomUrl' },
 		// { type: 'medium', username: 'yourUserName' },

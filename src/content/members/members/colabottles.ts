@@ -34,6 +34,8 @@ export const colabottles: MemberObject = {
 	accounts: [
 		{ type: 'linkedin', username: 'todd-libby' },
 		{ type: 'dev', username: 'colabottles' },
+		// { type: 'twitter', username: 'yourUserName' },
+		// { type: 'twitch', username: 'yourUserName' },
 		{ type: 'youtube', customUrl: 'https://www.youtube.com/c/FrontEndNerdery' },
 		// { type: 'medium', username: 'yourUserName' },
 		// { type: 'hashnode', username: 'yourUserName' },
