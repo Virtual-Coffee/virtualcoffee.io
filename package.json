@@ -4,9 +4,9 @@
 	"private": true,
 	"license": "MIT",
 	"engines": {
-		"node": ">=24.23.0"
+		"node": ">=24.24.0"
 	},
-	"packageManager": "pnpm@12.24.0+sha512.5f90f50a48aa40f01dc43bd3acb528922fd899d3b909015fdb23af73bb31c578f29ceb29be9a4d6f0146adb34206aac332796043cc5024b815ef76288cbac767",
+	"packageManager": "pnpm@12.31.0+sha512.90cdfee8c65ef9820815252693b0ca14d16bb15283fb5729d82b37dc33c46f69a0dc2539c0cca8a7f737a5a1e20a351d630611ce0809504f824daa7e36f4b9d0",
 	"scripts": {
 		"preinstall": "npx only-allow pnpm",
 		"format": "prettier --write --ignore-unknown --list-different .",
