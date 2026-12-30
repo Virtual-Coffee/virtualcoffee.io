@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 
-import type { MembershipApplication } from '@/db';
+import type { ApplicationRow } from '@/lib/waitlist/applications';
 import { useModalDialog } from '@/util/useModalDialog';
 import { Answer, SourceBadge, StatusBadge, formatDate } from '../presentation';
 
@@ -18,7 +18,7 @@ export function ApplicationDrawer({
 	application,
 	onClose,
 }: {
-	application: MembershipApplication | null;
+	application: ApplicationRow | null;
 	onClose: () => void;
 }) {
 	const dialog = useModalDialog(application !== null, onClose);
@@ -37,7 +37,10 @@ export function ApplicationDrawer({
 							</p>
 							<div className="d-flex flex-wrap gap-1">
 								<StatusBadge status={application.status} />
-								<SourceBadge source={application.source} />
+								<SourceBadge
+									source={application.source}
+									partnerName={application.partnerName}
+								/>
 							</div>
 						</div>
 						<button

@@ -1,6 +1,6 @@
 import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
 
-import { db, inviteToken } from '@/db';
+import { db, inviteToken, type Database, type Transaction } from '@/db';
 import { hashToken, newToken } from '@/lib/tokens';
 
 /**
@@ -22,13 +22,16 @@ const TOKEN_TTL_DAYS = 30;
  * the loser must not have killed the winner's link on the way in — it
  * expires its own with `expireSlackInviteToken`. A re-send retires the
  * earlier links with `supersedeSlackInviteTokens` once its email has gone.
+ * `executor` lets a Partner join mint it in the transaction that writes the
+ * application.
  */
 export async function createSlackInviteToken(
 	applicationId: string,
+	executor: Database | Transaction = db(),
 ): Promise<{ id: string; token: string; expiresAt: Date }> {
 	const { token, expiresAt } = newToken(TOKEN_TTL_DAYS);
 
-	const [row] = await db()
+	const [row] = await executor
 		.insert(inviteToken)
 		.values({
 			applicationId,

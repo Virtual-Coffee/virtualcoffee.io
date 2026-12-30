@@ -1,4 +1,5 @@
 import DefaultLayout from '@/components/layouts/DefaultLayout';
+import { partnerForCode } from '@/lib/partners/partners';
 import { inviteForClaimToken } from '@/lib/volunteers/invites';
 import { createMetaData } from '@/util/createMetaData.server';
 import { issueTimestamp } from '@/util/forms/spamGuard';
@@ -22,9 +23,42 @@ export async function generateMetadata() {
 export default async function Join({
 	searchParams,
 }: {
-	searchParams: Promise<{ invite?: string | string[] }>;
+	searchParams: Promise<{
+		invite?: string | string[];
+		partner?: string | string[];
+	}>;
 }) {
-	const invite = single((await searchParams).invite);
+	const params = await searchParams;
+	const partnerCode = single(params.partner);
+	const invite = single(params.invite);
+
+	/**
+	 * A Partner Link is looked up without spending a slot, like a Claim Link,
+	 * and wins if the URL carries both (the action does the same). One that is
+	 * unknown, rotated away, disabled or used up shows a message and no form —
+	 * not the waitlist form, which would quietly put them on a queue the
+	 * Partner said they skip.
+	 */
+	const partnerLink = partnerCode ? await partnerForCode(partnerCode) : null;
+	if (partnerCode && !partnerLink?.active) {
+		return (
+			<DefaultLayout
+				simple
+				Hero="UndrawTeamSpirit"
+				heroHeader="Join Virtual Coffee"
+				heroSubheader="Learn how to join our community"
+			>
+				<div className="prose">
+					<h2>This link is no longer active</h2>
+					<p>
+						This invite link has been switched off or has no places left. Ask
+						whoever sent it to you for a new one, or{' '}
+						<Link href="/join">join the waitlist</Link> instead.
+					</p>
+				</div>
+			</DefaultLayout>
+		);
+	}
 
 	/**
 	 * Looking the Claim Link up here does not spend it — someone can open the
@@ -32,7 +66,8 @@ export default async function Join({
 	 * resolves to null and the page is the ordinary waitlist form, which is also
 	 * what the action falls back to.
 	 */
-	const claimed = invite ? await inviteForClaimToken(invite) : null;
+	const claimed =
+		!partnerLink && invite ? await inviteForClaimToken(invite) : null;
 
 	return (
 		<DefaultLayout
@@ -50,12 +85,15 @@ export default async function Join({
 						create meaningful opportunities for learning, leadership, and
 						contribution for everyone.
 					</p>
-					<p>
-						We keep the group small on purpose, so there&rsquo;s a waitlist. We
-						intentionally keep it that way to preserve what makes Virtual Coffee
-						special and support our existing members. As new membership becomes
-						available, we&rsquo;ll reach out to those on the waitlist to join.
-					</p>
+					{!partnerLink && (
+						<p>
+							We keep the group small on purpose, so there&rsquo;s a waitlist.
+							We intentionally keep it that way to preserve what makes Virtual
+							Coffee special and support our existing members. As new membership
+							becomes available, we&rsquo;ll reach out to those on the waitlist
+							to join.
+						</p>
+					)}
 					<p>
 						In the meantime, feel free to check out the{' '}
 						<Link
@@ -69,7 +107,17 @@ export default async function Join({
 					</p>
 				</div>
 
-				{claimed ? (
+				{partnerLink ? (
+					<>
+						<h2>Joining through {partnerLink.partner.name}</h2>
+						<p>
+							{partnerLink.partner.name} invited you, so there&rsquo;s no
+							waitlist: you&rsquo;ll be a member as soon as you submit, and
+							we&rsquo;ll email you a Slack invite. We still need you to read
+							the Code of Conduct.
+						</p>
+					</>
+				) : claimed ? (
 					<>
 						<h2>You&rsquo;ve been invited</h2>
 						<p>
@@ -92,6 +140,7 @@ export default async function Join({
 				<JoinForm
 					spamToken={issueTimestamp()}
 					claimToken={claimed ? invite : undefined}
+					partnerCode={partnerLink ? partnerCode : undefined}
 					defaultName={claimed?.inviteeName ?? undefined}
 					defaultEmail={claimed?.inviteeEmail ?? undefined}
 				/>

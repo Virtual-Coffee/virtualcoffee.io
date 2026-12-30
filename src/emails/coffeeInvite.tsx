@@ -1,8 +1,8 @@
-import { Button, Link, Text } from 'react-email';
+import { Link, Text } from 'react-email';
 
 import { styles } from '@/lib/email/styles';
 import { defineEmail } from '@/lib/email/template';
-import { siteUrl } from '@/util/url.server';
+import { CoffeeMeetingButtons } from './parts';
 
 /** Deliberately unaddressed: the maintainers' copy greets everyone alike. */
 export type CoffeeInviteProps = Record<never, never>;
@@ -12,8 +12,6 @@ export function subject(): string {
 }
 
 export function Content() {
-	const tuesday = `${siteUrl()}/join-coffee?day=tuesday`;
-	const thursday = `${siteUrl()}/join-coffee?day=thursday`;
 	return (
 		<>
 			<Text style={styles.text}>Hello there! 👋</Text>
@@ -30,16 +28,7 @@ export function Content() {
 				Virtual Coffee meetings are one hour long and are held on Zoom twice per
 				week:
 			</Text>
-			<Text style={styles.text}>
-				<Button href={tuesday} style={styles.button}>
-					Tuesdays at 9:00 AM Eastern
-				</Button>
-			</Text>
-			<Text style={styles.text}>
-				<Button href={thursday} style={styles.button}>
-					Thursdays at 12:00 PM Eastern (Noon)
-				</Button>
-			</Text>
+			<CoffeeMeetingButtons />
 			<Text style={styles.text}>
 				When you attend, please let your Notetaker know that this is your first
 				Virtual Coffee! After the meeting, your Notetaker will let the

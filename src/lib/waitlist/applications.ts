@@ -5,10 +5,12 @@ import {
 	invite,
 	membershipApplication,
 	volunteer,
+	type ApplicationSource,
 	type ApplicationStatus,
 	type MembershipApplication,
 } from '@/db';
 import { isId } from '@/db/ids';
+import { partnerNames } from '@/lib/partners/partners';
 import type { ApplicationSubject } from '@/lib/history/eventLog';
 import { pagedList } from '@/lib/admin/pagedList';
 import { countByStatus } from '@/lib/admin/statusCounts';
@@ -22,7 +24,7 @@ export type SortField = 'name' | 'email' | 'status' | 'source' | 'submittedAt';
 
 export type ListFilters = {
 	statuses?: ApplicationStatus[];
-	source?: 'waitlist_signup' | 'volunteer_invite';
+	source?: ApplicationSource;
 	search?: string;
 	page: number;
 	pageSize: number;
@@ -71,8 +73,13 @@ function buildWhere(filters: ListFilters) {
 	return clauses.length ? and(...clauses) : undefined;
 }
 
+/** `partnerName` labels a Partner Link application's source; null otherwise. */
+export type ApplicationRow = MembershipApplication & {
+	partnerName: string | null;
+};
+
 export type ApplicationListResult = {
-	rows: MembershipApplication[];
+	rows: ApplicationRow[];
 	rowCount: number;
 };
 
@@ -84,7 +91,7 @@ export type ApplicationListResult = {
 export async function listApplications(
 	filters: ListFilters,
 ): Promise<ApplicationListResult> {
-	return pagedList(membershipApplication, {
+	const { rows, rowCount } = await pagedList(membershipApplication, {
 		where: buildWhere(filters),
 		sort: SORT_COLUMNS[filters.sort],
 		direction: filters.direction,
@@ -94,6 +101,18 @@ export async function listApplications(
 		page: filters.page,
 		pageSize: filters.pageSize,
 	});
+
+	const names = await partnerNames(
+		rows.flatMap((row) => (row.partnerId ? [row.partnerId] : [])),
+	);
+
+	return {
+		rows: rows.map((row) => ({
+			...row,
+			partnerName: row.partnerId ? (names[row.partnerId] ?? null) : null,
+		})),
+		rowCount,
+	};
 }
 
 /** Counts for the queue's filter chips. */

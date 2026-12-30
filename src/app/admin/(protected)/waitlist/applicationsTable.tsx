@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { createColumnHelper } from '@tanstack/react-table';
 
 import type { MembershipApplication } from '@/db';
-import type { SortField } from '@/lib/waitlist/applications';
+import type { ApplicationRow, SortField } from '@/lib/waitlist/applications';
 import { ApplicationDrawer } from './applicationDrawer';
 import { StatusBadge, SourceBadge, formatDate } from '../presentation';
 import { SortableHeader } from '../sortableHeader';
@@ -15,7 +15,7 @@ import {
 	type ServerTableFeatures,
 } from '../tableUrlState';
 
-const helper = createColumnHelper<ServerTableFeatures, MembershipApplication>();
+const helper = createColumnHelper<ServerTableFeatures, ApplicationRow>();
 
 /**
  * The line under a name: pronouns, GitHub, both or neither. Shared by the
@@ -79,7 +79,12 @@ const buildColumns = (
 		}),
 		helper.accessor('source', {
 			header: 'Source',
-			cell: ({ getValue }) => <SourceBadge source={getValue()} />,
+			cell: ({ row }) => (
+				<SourceBadge
+					source={row.original.source}
+					partnerName={row.original.partnerName}
+				/>
+			),
 		}),
 		helper.accessor('status', {
 			header: 'Status',
@@ -105,7 +110,7 @@ const buildColumns = (
 const NONE: string[] = [];
 
 type Props = {
-	rows: MembershipApplication[];
+	rows: ApplicationRow[];
 	/** Ids among `rows` never announced; the queue only. */
 	neverAnnounced?: string[];
 	rowCount: number;
@@ -240,7 +245,7 @@ export function ApplicationsTable({
 								</div>
 								{metaLine(row)}
 							</div>
-							<SourceBadge source={row.source} />
+							<SourceBadge source={row.source} partnerName={row.partnerName} />
 						</div>
 						{row.journey && (
 							<p className="admin-answer-excerpt text-body-secondary small mt-2 mb-2">

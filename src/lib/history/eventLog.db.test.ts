@@ -16,6 +16,7 @@ import {
 	applicationRow,
 	failInserts,
 	insertApplication,
+	insertPartner,
 	insertUser,
 	insertVolunteer,
 	volunteerEvents,
@@ -305,6 +306,28 @@ describe('recordOutcome', () => {
 				body: 'Volunteer DM failed: The server said no.',
 				actorUserId: null,
 			},
+		]);
+	});
+
+	test('a Partner records link events and reads them back with the actor', async () => {
+		const { id } = await insertPartner();
+		const actor = await insertUser({ name: 'Grace' });
+		const subject = { kind: 'partner', id } as const;
+
+		await recordEvent(subject, {
+			type: 'link_disabled',
+			actorUserId: actor.id,
+			body: 'Leaked',
+		});
+
+		expect(await history(subject)).toEqual([
+			expect.objectContaining({
+				type: 'link_disabled',
+				body: 'Leaked',
+				actorName: 'Grace',
+				fromStatus: null,
+				toStatus: null,
+			}),
 		]);
 	});
 

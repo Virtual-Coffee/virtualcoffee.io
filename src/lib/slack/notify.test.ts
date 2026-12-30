@@ -6,6 +6,7 @@ import {
 	coffeeTableGroupMessage,
 	lunchAndLearnMessage,
 	notifySlack,
+	partnerMemberJoinedMessage,
 	volunteerSignupMessage,
 } from './notify';
 import type { SlackMessage } from './blocks';
@@ -340,6 +341,37 @@ describe('the messages', () => {
 			'container',
 			'context',
 		]);
+	});
+
+	test('a partner join names the Partner as a typed value and has no queue footer', () => {
+		const message = partnerMemberJoinedMessage({
+			name: 'Ada',
+			email: 'ada@example.test',
+			partnerName: '<!channel> STSD',
+			adminUrl: 'https://virtualcoffee.io/admin/waitlist/01',
+			emailed: true,
+		});
+		expect(message.text).toBe('Partner Member Joined — <!channel> STSD');
+		expect(richTextFields(message)).toEqual({
+			Name: 'Ada',
+			Email: 'ada@example.test',
+			Partner: '<!channel> STSD',
+		});
+		expect(buttonLinks(message)).toEqual({
+			'View in admin': 'https://virtualcoffee.io/admin/waitlist/01',
+		});
+		expect(message.blocks.map((block) => block.type)).toEqual(['container']);
+	});
+
+	test('a partner join says so when the welcome email did not send', () => {
+		const message = partnerMemberJoinedMessage({
+			name: 'Ada',
+			email: 'ada@example.test',
+			partnerName: 'STSD',
+			adminUrl: 'https://virtualcoffee.io/admin/waitlist/01',
+			emailed: false,
+		});
+		expect(notes(message)).toEqual([expect.stringContaining('did not send')]);
 	});
 
 	test('quarantined submissions are named in the footer, linked to their page', () => {

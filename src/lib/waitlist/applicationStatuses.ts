@@ -2,6 +2,16 @@ import type { ApplicationStatus } from '@/db';
 
 // No runtime import of `@/db` here: client components read these lists.
 
+export const STATUS_LABELS: Record<ApplicationStatus, string> = {
+	waitlisted: 'Waitlisted',
+	coffee_invited: 'Coffee invited',
+	member: 'Member',
+	declined: 'Declined',
+	withdrawn: 'Withdrawn',
+	lapsed: 'Lapsed',
+	suspected_spam: 'Suspected spam',
+};
+
 export const QUEUE_STATUSES: ApplicationStatus[] = [
 	'waitlisted',
 	'coffee_invited',
@@ -34,7 +44,9 @@ export type LifecycleAction =
  * What an application can have done to it from each status. `lifecycle.ts`
  * refuses anything else, and the action panel offers exactly these. `lapsed`
  * is terminal and only the import writes it; no action enters it, and nothing
- * but the /join heuristic enters `suspected_spam`.
+ * but the /join heuristic enters `suspected_spam`. A Partner Link is not an
+ * action on an existing row but a way in (`joinThroughPartner`,
+ * docs/adr/0021), so it has no entry here.
  */
 export const ACTIONS_FROM: Record<
 	ApplicationStatus,

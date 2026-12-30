@@ -22,6 +22,7 @@ export const statement = {
 	coffeeTables: ['read', 'manage'],
 	volunteers: ['read', 'manage'],
 	events: ['read', 'manage'],
+	partners: ['read', 'manage'],
 	admins: ['read', 'manage'],
 } as const;
 
@@ -36,6 +37,7 @@ export const SECTIONS = [
 	'coffeeTables',
 	'volunteers',
 	'events',
+	'partners',
 	'admins',
 ] as const;
 
@@ -55,6 +57,7 @@ export const admin = ac.newRole({
 	coffeeTables: ['read', 'manage'],
 	volunteers: ['read', 'manage'],
 	events: ['read', 'manage'],
+	partners: ['read', 'manage'],
 	admins: ['read', 'manage'],
 });
 
@@ -99,6 +102,10 @@ export const event_organizer = ac.newRole({
 	events: ['read', 'manage'],
 });
 
+export const partner_manager = ac.newRole({
+	partners: ['read', 'manage'],
+});
+
 export const roles = {
 	admin,
 	user,
@@ -109,6 +116,7 @@ export const roles = {
 	lunch_and_learn_organizer,
 	coffee_table_organizer,
 	event_organizer,
+	partner_manager,
 };
 
 export type RoleName = keyof typeof roles;
@@ -124,6 +132,7 @@ export const ROLE_LABELS: Record<RoleName, string> = {
 	lunch_and_learn_organizer: 'Lunch & Learn organiser',
 	coffee_table_organizer: 'Coffee Table organiser',
 	event_organizer: 'Event organiser',
+	partner_manager: 'Partner manager',
 };
 
 /**
@@ -150,6 +159,10 @@ export const GRANTABLE_ROLES = [
 	{
 		name: 'event_organizer',
 		description: 'The Events Calendar: Series and one-off Events',
+	},
+	{
+		name: 'partner_manager',
+		description: 'Partner Links and their quotas',
 	},
 ] as const satisfies ReadonlyArray<{ name: RoleName; description: string }>;
 

@@ -18,7 +18,7 @@ import { can } from '@/lib/waitlist/applicationStatuses';
 import type { EmailStatus } from '@/lib/email/transport';
 import { MAX_NOTE_LENGTH } from '@/lib/admin/notes';
 import { useAction } from '@/util/forms/useAction';
-import { ReadOnlyNotice } from '../../presentation';
+import { EmailRetryAdvice, ReadOnlyNotice } from '../../presentation';
 
 /** A template's subject and its `Content`, rendered by the server page. */
 type Template = { subject: string; body: ReactNode };
@@ -36,23 +36,6 @@ type Props = {
 	welcome: Template;
 	slackInvite: Template;
 };
-
-/**
- * Whether anything was emailed is the thing the maintainer needs in order to
- * decide about retrying, so it is stated outright rather than left to be
- * inferred.
- */
-function retryAdvice(props: Props, result: ActionFailure) {
-	return 'emailSent' in result ? (
-		<p className="mb-0 small">
-			{result.emailSent === false
-				? `${props.applicantName} is still ${props.statusText} and nothing was emailed — safe to try again.`
-				: result.emailSent === 'unknown'
-					? `We can’t confirm whether the email went out. Check with ${props.applicantEmail} before retrying, or you may email them twice.`
-					: 'An email was already sent — read the message above before retrying.'}
-		</p>
-	) : null;
-}
 
 /**
  * The drafts and the outcome every dialog on this panel shares.
@@ -81,7 +64,13 @@ function useDialogs(props: Props) {
 		},
 		onSuccess: (result: { message?: string }) =>
 			setNotice(result.message ?? null),
-		errorDetail: (result: ActionFailure) => retryAdvice(props, result),
+		errorDetail: (result: ActionFailure) => (
+			<EmailRetryAdvice
+				result={result}
+				email={props.applicantEmail}
+				notSent={`${props.applicantName} is still ${props.statusText} and nothing was emailed — safe to try again.`}
+			/>
+		),
 	} as const;
 
 	return {

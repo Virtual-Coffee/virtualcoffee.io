@@ -186,8 +186,11 @@ export async function claimInvite(
 }
 
 /** The Invite's applicant became a member. */
-export async function completeInvite(inviteId: string): Promise<void> {
-	await db()
+export async function completeInvite(
+	inviteId: string,
+	executor: Executor = db(),
+): Promise<void> {
+	await executor
 		.update(invite)
 		.set({ status: 'completed' })
 		.where(eq(invite.id, inviteId));
